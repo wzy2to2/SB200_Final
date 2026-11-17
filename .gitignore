@@ -1,0 +1,13 @@
+# Local AnnData datasets
+data/adata*.h5ad
+data/**/adata*.h5ad
+
+# Python environments and generated files
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+.pytest_cache/
+.ruff_cache/
+.DS_Store
