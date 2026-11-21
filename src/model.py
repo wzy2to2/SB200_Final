@@ -1,10 +1,146 @@
 import torch
-import torch.nn.functional as F
 from torch import nn
 
 
-class GRN(nn.Module):
-    """GRN model"""
+def nb_log_prob(x, log_mu, log_theta):
+    """Negative binomial log-pmf with mean exp(log_mu) and inverse dispersion
+    exp(log_theta) (theta = 1 / alpha, Var = mu + alpha mu^2)."""
+    theta = log_theta.exp()
+    log_theta_mu = torch.logaddexp(log_theta, log_mu)
+    return (
+        torch.lgamma(x + theta)
+        - torch.lgamma(theta)
+        - torch.lgamma(x + 1)
+        + theta * (log_theta - log_theta_mu)
+        + x * (log_mu - log_theta_mu)
+    )
 
-    def __init__(self):
+
+def project_simplex_rows(v):
+    """Euclidean projection of each row of v onto the probability simplex
+    (Duchi et al. 2008)."""
+    k = v.shape[1]
+    u, _ = torch.sort(v, dim=1, descending=True)
+    css = u.cumsum(dim=1) - 1.0
+    ind = torch.arange(1, k + 1, device=v.device, dtype=v.dtype)
+    cond = (u - css / ind) > 0
+    rho = k - 1 - cond.flip(dims=[1]).int().argmax(dim=1)
+    theta = css.gather(1, rho.unsqueeze(1)) / (rho + 1).to(v.dtype).unsqueeze(1)
+    return (v - theta).clamp(min=0.0)
+
+
+class GRN(nn.Module):
+    """Sigma-factor NMF x TF log-linear negative binomial model.
+
+        mu_ig = s_i * (sum_k W_ik P_kg) * exp(sum_j A_ij G_jg) * exp(beta_{b(i) g})
+
+    A_ij = a_j, except 0 for the TF knocked down in clone i (kappa_j = 1).
+    Constraints, enforced by `project_()` after each optimizer step:
+    W >= 0 with rows summing to 1, P >= 0, a >= 0, ||G_j||_2 = 1.
+
+    P is stored as P_tilde with P = P_tilde * P_scale, where P_scale is a fixed
+    positive per-gene constant. This only preconditions the optimizer: P >= 0
+    if and only if P_tilde >= 0, and P_kg / sum_k P_kg is unchanged.
+
+    n_sigma=1 with no sigma_sets gives the TF-only model (W == 1).
+    """
+
+    def __init__(
+        self,
+        n_cells,
+        n_genes,
+        n_regulators,
+        n_strains,
+        log_alpha,
+        P_scale,
+        P_tilde_init,
+        sigma_sets=None,
+        batch_offset=True,
+        a_init=0.1,
+        a_mask=None,
+        p_floor=1e-6,
+        eps=1e-8,
+        seed=0,
+    ):
         super().__init__()
+        n_sigma = P_tilde_init.shape[0]
+        generator = torch.Generator().manual_seed(seed)
+        G = torch.randn(n_regulators, n_genes, generator=generator)
+        G = G / G.norm(dim=1, keepdim=True)
+
+        self.W = nn.Parameter(torch.full((n_cells, n_sigma), 1.0 / n_sigma))
+        self.P = nn.Parameter(P_tilde_init.clone().float())
+        self.a = nn.Parameter(torch.full((n_regulators,), float(a_init)))
+        self.G = nn.Parameter(G)
+        self.beta = (
+            nn.Parameter(torch.zeros(n_strains, n_genes)) if batch_offset else None
+        )
+        if sigma_sets is None:
+            sigma_sets = torch.zeros(n_sigma, n_genes, dtype=torch.bool)
+        if a_mask is None:
+            a_mask = torch.ones(n_regulators, dtype=torch.bool)
+        self.register_buffer("P_scale", P_scale.float())
+        self.register_buffer("log_theta", -log_alpha.float())
+        self.register_buffer("sigma_sets", sigma_sets.bool())
+        self.register_buffer("a_mask", a_mask.bool())
+        self.p_floor = p_floor
+        self.eps = eps
+        with torch.no_grad():
+            self.a.mul_(self.a_mask)
+
+    @property
+    def n_sigma(self):
+        return self.P.shape[0]
+
+    def loadings(self):
+        """Sigma-factor loadings P' (K x genes) on the count scale, in control
+        cells (all TFs at baseline activity). The proposal's P is
+        P' * exp(-sum_j a_j G_jg)."""
+        return self.P * self.P_scale
+
+    def log_mu(self, idx, log_s, pert, strain):
+        WP = self.W[idx] @ self.loadings()
+        out = log_s.unsqueeze(1) + torch.log(WP + self.eps)
+        # sum_j A_ij G_jg = sum_j a_j G_jg - a_j* G_j*g for the knocked-down TF j*.
+        # The first term is the same in every cell, so it is folded into P:
+        # P'_kg = P_kg exp(sum_j a_j G_jg) >= 0 iff P >= 0, and the prior is
+        # invariant to per-gene scaling, so the model is unchanged. Keeping it
+        # explicit forces P to chase exp(a G) with additive steps, which
+        # destabilizes the joint fit.
+        knocked_down = (pert >= 0).unsqueeze(1).to(out.dtype)
+        j = pert.clamp(min=0)
+        out = out - knocked_down * (self.a[j].unsqueeze(1) * self.G[j])
+        if self.beta is not None:
+            out = out + self.beta[strain]
+        return out
+
+    def nll(self, x, log_mu, keep):
+        """Summed NB negative log-likelihood over entries where keep is True."""
+        logp = nb_log_prob(x, log_mu, self.log_theta.unsqueeze(0))
+        return -(logp * keep).sum()
+
+    def prior_P(self):
+        """-sum_k sum_{g in S_k} log(P_kg / sum_k' P_k'g)."""
+        if not self.sigma_sets.any():
+            return self.P.new_zeros(())
+        # Index before the log: P may be exactly 0 off the prior pairs, and
+        # log(0) there would give an inf * 0 = nan gradient.
+        k, g = self.sigma_sets.nonzero(as_tuple=True)
+        return -(torch.log(self.P[k, g]) - torch.log(self.P.sum(dim=0)[g])).sum()
+
+    @torch.no_grad()
+    def project_(self):
+        self.W.copy_(project_simplex_rows(self.W))
+        self.P.clamp_(min=0.0)
+        self.P.copy_(torch.where(self.sigma_sets, self.P.clamp(min=self.p_floor), self.P))
+        self.a.clamp_(min=0.0).mul_(self.a_mask)
+        norms = self.G.norm(dim=1, keepdim=True)
+        self.G.copy_(torch.where(norms > 0, self.G / norms.clamp(min=1e-30), self.G))
+        if self.beta is not None:
+            self.beta[0].zero_()
+
+    @torch.no_grad()
+    def export_W(self):
+        """Edge weights (n_genes, n_regulators): a_j * G_jg, the drop in
+        log mu when TF j is knocked down. Positive means activation."""
+        return (self.a.unsqueeze(1) * self.G).T.contiguous()
