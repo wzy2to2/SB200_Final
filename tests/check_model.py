@@ -1,0 +1,113 @@
+"""Sanity checks for data, model and dispersion code. Run from the repo root:
+    python tests/check_model.py
+"""
+
+import sys
+from pathlib import Path
+
+import anndata as ad
+import numpy as np
+import torch
+from scipy.stats import nbinom
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+
+from data import GRNData  # noqa: E402
+from dispersion import estimate_dispersion  # noqa: E402
+from model import GRN, nb_log_prob, project_simplex_rows  # noqa: E402
+from train import _Stage, fit, initial_loadings, sigma_sets_from_csv  # noqa: E402
+
+
+def check_nb():
+    rng = np.random.default_rng(0)
+    x = rng.integers(0, 50, size=200).astype(float)
+    mu = rng.uniform(0.1, 40, size=200)
+    alpha = rng.uniform(0.01, 5, size=200)
+    theta = 1 / alpha
+    ref = nbinom.logpmf(x, theta, theta / (theta + mu))
+    ours = nb_log_prob(torch.tensor(x), torch.tensor(np.log(mu)), torch.tensor(np.log(theta))).numpy()
+    assert np.allclose(ours, ref, atol=1e-8), np.abs(ours - ref).max()
+    print("ok  NB log-pmf matches scipy")
+
+
+def check_simplex():
+    torch.manual_seed(0)
+    v = torch.randn(500, 7, dtype=torch.float64) * 2
+    w = project_simplex_rows(v)
+    assert (w >= 0).all() and torch.allclose(w.sum(1), torch.ones(500, dtype=torch.float64))
+    # projection is the closest simplex point: beat random simplex points
+    other = torch.distributions.Dirichlet(torch.ones(7, dtype=torch.float64)).sample((500,))
+    assert ((v - w).norm(dim=1) <= (v - other).norm(dim=1) + 1e-12).all()
+    # already-feasible rows are unchanged
+    assert torch.allclose(project_simplex_rows(other), other)
+    print("ok  simplex projection")
+
+
+def subset_data():
+    adata = ad.read_h5ad(ROOT / "data" / "adata_filt.h5ad")
+    regulators = (ROOT / "data" / "tf_list.txt").read_text().split()
+    rng = np.random.default_rng(0)
+    ctrl = np.flatnonzero(adata.obs["target"] == "nontargeting")
+    pert = np.flatnonzero(adata.obs["target"] != "nontargeting")
+    cells = np.sort(np.r_[rng.choice(ctrl, 100, replace=False), rng.choice(pert, 100, replace=False)])
+    sub = adata[cells]
+    tf_genes = sorted(set(sub.obs["target"].astype(str)) - {"nontargeting"})
+    genes = list(dict.fromkeys(list(sub.var_names[:300]) + tf_genes + ["dcas9", "tetr"]))
+    sub = sub[:, genes].copy()
+    return GRNData.from_anndata(sub, regulators), sub
+
+
+def check_data(data, sub):
+    keep = data.keep_mask(torch.arange(data.n_cells))
+    excluded = [data.gene_names.index(g) for g in ("dcas9", "tetr")]
+    assert not keep[:, excluded].any()
+    targets = sub.obs["target"].astype(str).to_numpy()
+    for i, t in enumerate(targets):
+        masked = set(np.flatnonzero(~keep[i].numpy())) - set(excluded)
+        expected = set() if t == "nontargeting" else {data.gene_names.index(t)}
+        assert masked == expected, (i, t, masked)
+    ctrl = data.is_control.numpy()
+    assert abs(data.log_s[ctrl].mean()) < 1e-5
+    print(f"ok  keep mask (own TF gene + dcas9/tetr) and size factors, "
+          f"{data.n_cells} cells x {data.n_genes} genes")
+
+
+def check_model(data):
+    disp = estimate_dispersion(data.counts, data.log_s, data.strain, data.is_control)
+    assert np.all(np.isfinite(disp["alpha"])) and np.all(disp["alpha"] > 0)
+    sets, names = sigma_sets_from_csv(ROOT / "data" / "sigma_factor_program.csv", data.gene_names)
+    P_scale, P_tilde = initial_loadings(data, sets, len(names))
+    has_cells = torch.bincount(data.pert[data.pert >= 0], minlength=data.n_regulators) > 0
+    model = GRN(data.n_cells, data.n_genes, data.n_regulators, len(data.strain_names),
+                torch.as_tensor(np.log(disp["alpha"])), P_scale, P_tilde, sigma_sets=sets,
+                a_mask=has_cells)
+    cells = torch.arange(data.n_cells)
+    stages = [_Stage("s1", 150, {"W": .01, "P": .01, "a": .02, "G": .001, "beta": .01}, frozen={"a", "G"}),
+              _Stage("s2", 300, {"W": .01, "P": .003, "a": .02, "G": .001, "beta": .01})]
+    hist = fit(model, data, cells, stages, lam_sigma=1.0, log_every=50)
+    losses = [h["loss"] for h in hist]
+    assert losses[-1] < losses[0], losses
+    end_s1 = [h["loss"] for h in hist if h["stage"] == "s1"][-1]
+    assert losses[-1] <= end_s1 + 1e-4, f"joint stage made the fit worse: {end_s1} -> {losses[-1]}"
+    with torch.no_grad():
+        assert (model.W >= 0).all() and torch.allclose(model.W.sum(1), torch.ones(data.n_cells), atol=1e-5)
+        assert (model.P >= 0).all() and (model.P[sets] >= model.p_floor).all()
+        assert (model.a >= 0).all()
+        assert torch.allclose(model.G.norm(dim=1), torch.ones(data.n_regulators), atol=1e-5)
+        assert (model.beta[0] == 0).all()
+        W = model.export_W()
+        assert W.shape == (data.n_genes, data.n_regulators)
+        no_cells = ~has_cells
+        assert (model.a[no_cells] == 0).all()
+    print(f"ok  fit: loss {losses[0]:.4f} -> {losses[-1]:.4f}; constraints hold; export {tuple(W.shape)}; "
+          f"P zero fraction {float((model.P == 0).float().mean()):.3f}; "
+          f"{int(no_cells.sum())} TFs without cells have a = {float(model.a[no_cells].abs().max()):.1f}")
+
+
+if __name__ == "__main__":
+    check_nb()
+    check_simplex()
+    data, sub = subset_data()
+    check_data(data, sub)
+    check_model(data)
