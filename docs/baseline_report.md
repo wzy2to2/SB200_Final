@@ -13,13 +13,36 @@ Two problems explain most of the gap:
 
 Both look fixable, and the last sections list what to try. The code, data and evaluation are all in place, so each idea can be tested quickly: a full fit takes 10–15 minutes on a single GPU.
 
+## Update, 2026-11-22: rspr restored, and TF-only with a significance test beats DESeq2
+
+Two changes since the first version of this report. The sections after this one describe the original baseline (git tag `baseline-v0`); its numbers changed by less than 0.001 AUPRC with the refit.
+
+**1. rspr's cells were missing because of a naming mismatch.** The screen labels the 55 rspR knockdown cells with the gene's old name, `ydfh`. RegulonDB and the gene matrix call it `rspr`, so data preparation filtered those cells out. `data_preparation.ipynb` now relabels them, and `adata_filt.h5ad` has 10,209 cells instead of 10,154 (the README shows how to rebuild an older copy). All five models were refit. The TF-only model now finds rspR repressing its two known targets, rspA and rspB (z = −6.3 and −8.0), and nothing else.
+
+**2. Ranking by uncertainty closes the gap with DESeq2.** Explanation 1 below (effects ranked without regard to how certain they are) turned out to be the whole story for the TF-only model. In that model each gene is a separate negative binomial regression, the same one DESeq2 fits, so each effect's standard error follows directly from the fit (the Wald test DESeq2 uses). `src/uncertainty.py` computes it from a saved checkpoint, without refitting, and adjusts p-values with Benjamini–Hochberg within each TF. Nothing was tuned on RegulonDB.
+
+| Model | Pairs scored | AUPRC | AUROC | Precision, top 5,000 | Recall, top 5,000 | Correct direction, top 5,000 |
+| --- | --- | --- | --- | --- | --- | --- |
+| DESeq2 | 9,230 | 0.047 | 0.577 | 9.3% | 12.9% | 86.3% |
+| TF-only, ranked by effect size | 731,910 | 0.0095 | 0.633 | 2.2% | 3.1% | 91.0% |
+| **TF-only, ranked by \|effect ÷ standard error\|** | 731,538 | **0.059** | 0.630 | **11.6%** | **16.0%** | 88.6% |
+| TF-only, effect where adjusted p < 0.05 | 8,266 | 0.053 | 0.584 | 10.8% | 14.9% | 89.7% |
+| Sigma + TF, ranked by effect size | 731,910 | 0.0079 | 0.594 | 1.7% | 2.4% | 90.7% |
+
+- The average per-TF AP rises from 0.031 (effect size) to 0.213, against 0.174 for DESeq2.
+- Our test and DESeq2's call 8,266 and 9,230 pairs significant, 5,360 of them in common, and agree on direction for 99.9% of those. 7.7% of our significant pairs are known edges, against 6.4% of DESeq2's. Exactly how `deseq2.csv` was produced is not recorded in the repo, so the source of the difference is not pinned down.
+- Dispersion is still estimated on control cells only. If knockdown cells vary more, the p-values are too optimistic, so the adjusted p-values are best read as a ranking rather than a calibrated false discovery rate.
+- Held-out fit error per data point (null / TF-only / Sigma + TF): 1.456 / 1.460 / 2.226. The held-out test still estimates dispersion and size factors from all control cells, held-out ones included; fixing that is next.
+
+**Next:** the same uncertainty ranking for the Sigma + TF model. Its genes are coupled through each cell's sigma shares, so the standard error needs either the curvature with those shares held fixed or refits on resampled cells.
+
 ## Setup
 
 **Data.** We fit on `adata_filt.h5ad`, the prepared subset of the Perturb-seq data: 10,154 cells × 3,936 genes.
 
 - It holds 9,372 knockdown cells covering 185 of the 186 TFs in `data/tf_list.txt`, plus 782 non-targeting control cells.
 - Cells per TF range from 4 to 132, median 48.
-- One TF, `rspr`, has no knockdown cells at all, so its effects cannot be learned. We fix them at zero.
+- ~~One TF, `rspr`, has no knockdown cells at all.~~ Corrected in the update above: its 55 cells were filtered out by a naming mismatch, and are now included.
 - The cells come from **two CRISPRi strains**, DE122 (6,501 cells) and LCE75 (3,653 cells). Every TF has cells from both, but the LCE75 share per TF varies from 10% to 62%.
 - The `.h5ad` files are too large for Git. Put your copy of `adata_filt.h5ad` in `data/`; the `.gitignore` already excludes it. `adata_all.h5ad` is only needed to rerun the data preparation notebook.
 
