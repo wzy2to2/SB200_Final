@@ -17,6 +17,7 @@ from data import GRNData  # noqa: E402
 from dispersion import estimate_dispersion  # noqa: E402
 from model import GRN, nb_log_prob, project_simplex_rows  # noqa: E402
 from train import _Stage, fit, initial_loadings, sigma_sets_from_csv  # noqa: E402
+from uncertainty import bh_by_column, wald_tf_only, wald_tf_only_bruteforce  # noqa: E402
 
 
 def check_nb():
@@ -105,9 +106,36 @@ def check_model(data):
           f"{int(no_cells.sum())} TFs without cells have a = {float(model.a[no_cells].abs().max()):.1f}")
 
 
+def check_wald(data):
+    disp = estimate_dispersion(data.counts, data.log_s, data.strain, data.is_control)
+    P_scale, P_tilde = initial_loadings(data, None, 1)
+    has_cells = torch.bincount(data.pert[data.pert >= 0], minlength=data.n_regulators) > 0
+    model = GRN(data.n_cells, data.n_genes, data.n_regulators, len(data.strain_names),
+                torch.as_tensor(np.log(disp["alpha"])), P_scale, P_tilde, a_mask=has_cells)
+    cells = torch.arange(data.n_cells)
+    fit(model, data, cells, [_Stage("joint", 200, {"W": .01, "P": .01, "a": .02, "G": .001, "beta": .01})],
+        lam_sigma=0.0, log_every=100)
+    _, se = wald_tf_only(model, data, cells)
+    genes = np.arange(0, data.n_genes, 25)
+    brute = wald_tf_only_bruteforce(model, data, cells, genes)
+    fin = np.isfinite(brute)
+    assert (fin == np.isfinite(se[genes])).all()
+    assert np.allclose(se[genes][fin], brute[fin], rtol=1e-8)
+    # no information where a TF has no cells, or on its own (masked) gene
+    assert np.isinf(se[:, ~has_cells.numpy()]).all()
+    for j in np.flatnonzero(has_cells.numpy()):
+        g = int(data.tf_gene_idx[j])
+        if g >= 0:
+            assert np.isinf(se[g, j])
+    p = np.array([[0.01, np.nan], [0.04, 0.5], [0.03, 0.2]])
+    assert np.allclose(bh_by_column(p), [[0.03, np.nan], [0.04, 0.5], [0.04, 0.4]], equal_nan=True)
+    print(f"ok  Wald SE closed form matches brute-force inverse on {len(genes)} genes; BH")
+
+
 if __name__ == "__main__":
     check_nb()
     check_simplex()
     data, sub = subset_data()
     check_data(data, sub)
     check_model(data)
+    check_wald(data)
