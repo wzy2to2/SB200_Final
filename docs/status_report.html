@@ -328,7 +328,7 @@ a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 <section id="files">
   <h2>Result files</h2>
-  <p>In <code>results/</code>, each fit next to its <code>_wald.pt</code> scores where one exists. Files marked “local” are not in the repository; the commands below and in the code docstrings regenerate them.</p>
+  <p>In <code>results/</code>, each fit next to its <code>_wald.pt</code> scores where one exists.</p>
   <div class="table-wrap">
     <table>
       <thead><tr><th>File</th><th>Contents</th><th>Where</th></tr></thead>
@@ -338,12 +338,10 @@ a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
         <tr><td><code>grn_sigma.pt</code>, <code>holdout/</code></td><td>Sigma + TF fit; null, TF-only and sigma fits with 20% of cells held out</td><td>repository</td></tr>
         <tr><td><code>grn_tf_only_total.pt</code> + <code>_wald</code></td><td>TF-only with total-count size factors (proposed default)</td><td>repository</td></tr>
         <tr><td><code>global_program_total_rank3.pt</code>, <code>grn_tf_on_global_total_rank3.pt</code> + <code>_wald</code></td><td>Rank-3 global program on total counts and the TF refit on it (AUPRC 0.072)</td><td>repository</td></tr>
-        <tr><td><code>global_program_rank3.pt</code>, <code>grn_tf_on_global_rank3.pt</code> + <code>_wald</code></td><td>Rank-3 global program with median-of-ratios size factors (superseded)</td><td>local</td></tr>
-        <tr><td><code>grn_tf_only_depth.pt</code> + <code>_wald</code>, <code>grn_sigma_depth.pt</code></td><td>TF-only and sigma + TF with depth slope (superseded by total counts)</td><td>local</td></tr>
       </tbody>
     </table>
   </div>
-  <p>Removed as dead ends: shared sigma programs and their TF refit, the rank-1 global program and its TF refit, the per-guide κ fits, the guide-clustered Wald files, and the total-counts fit with depth slope.</p>
+  <p>Removed as dead ends: shared sigma programs and their TF refit, the rank-1 global program and its TF refit, the per-guide κ fits, the guide-clustered Wald files, and the total-counts fit with depth slope. Removed as superseded by total counts: the depth-slope fits (TF-only and sigma + TF) and the rank-3 global program with median-of-ratios size factors. All of them can be regenerated with the commands below and in the code docstrings; their numbers are recorded in the tables above.</p>
   <pre>python src/train.py --model tf_only --size_factor total --out results/grn_tf_only_total.pt --steps2 20000
 python src/uncertainty.py results/grn_tf_only_total.pt                       # Wald SE, z, BH padj
 python src/uncertainty.py results/grn_tf_only_total.pt --cluster_key spacer  # guide-clustered SE (diagnostic)
