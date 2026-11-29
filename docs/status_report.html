@@ -124,7 +124,7 @@ a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 <main>
 <header>
-  <span class="eyebrow">SB200 · CRISPRi TF-knockdown GRN · status as of 24 Nov 2026</span>
+  <span class="eyebrow">SB200 · CRISPRi TF-knockdown GRN · status as of 29 Nov 2026</span>
   <h1>SB200 GRN Model Status</h1>
   <p class="lede">Where the model stands after the last round of variants: the equation we recommend, what each ablation showed, what limits us now, and what to try next.</p>
   <p class="meta">Data: 10,209 cells (782 non-targeting controls), 3,936 genes, 186 TFs, two strains (DE122, LCE75). Evaluation: 731,910 TF–gene pairs against 3,621 RegulonDB edges at the “confirmed” or “strong” evidence levels; a random ranking scores AUPRC 0.0049.</p>
@@ -136,8 +136,9 @@ a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     <li><strong>Best ranking:</strong> the TF-only model scored by Wald z gives AUPRC <strong>0.059</strong> and 181 known edges in the top 500. DESeq2 gives 0.047 and 168. The gain over our first version (0.0095) comes from scoring by uncertainty; the model itself did not change.</li>
     <li><strong>Calibration fixes don’t move the ranking.</strong> Total-count size factors, re-estimated dispersion, guide-clustered errors and per-guide knockdown strength all leave AUPRC between 0.022 and 0.059. Total counts does fit the data better and should become the default.</li>
     <li><strong>Two bottlenecks dominate.</strong> 41% of RegulonDB edges belong to TFs whose knockdown changes almost nothing, which caps recall for any method. At the top of the ranking, five broad-responder TFs (RacR, IscR, PdhR, Fis, H-NS) supply most false positives.</li>
-    <li><strong>Most promising lead:</strong> correcting the total-counts TF-only fit with a robust rank-3 “global program” gives AUPRC <strong>0.072</strong> and 204 known edges in the top 500. It is not validated yet: the broad responders help define the programs that then correct them.</li>
-    <li><strong>Next:</strong> separate direct from indirect effects for broad responders (starting with a leave-one-out global program), and build a model-selection criterion that does not use RegulonDB.</li>
+    <li><strong>Per-TF scaling is the simplest gain:</strong> dividing each TF’s z by its overall size (z / ‖z<sub>j</sub>‖) gives AUPRC <strong>0.075</strong> and 238 known edges in the top 500, with no parameter and no use of RegulonDB. The robust global program (0.072) gets its gain mostly the same way: it barely changes the ranking within each TF (mean per-TF AP 0.176 → 0.180).</li>
+    <li><strong>Within a TF, Wald z already works:</strong> it beats DESeq2 on 89 of 108 TFs (median per-TF AP 0.064 vs 0.021). What is left is in the broad global regulators, where AP stays low (CRP 0.13, IHF 0.05, Fis 0.03) despite hundreds of significant targets.</li>
+    <li><strong>Next:</strong> a shared evaluation with held-out splits, so these choices can be confirmed without tuning on RegulonDB; then separate direct from indirect effects for broad responders.</li>
   </ul>
 </section>
 
@@ -192,6 +193,7 @@ a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     <div class="bar-row"><span class="lab"><strong>TF-only, |Wald z|</strong></span><div class="bar-track"><div class="bar-fill" style="width:73.8%"></div></div><span class="val"><strong>0.059</strong></span></div>
     <div class="bar-row"><span class="lab">+ global program, rank 3</span><div class="bar-track"><div class="bar-fill" style="width:82.5%"></div></div><span class="val">0.066</span></div>
     <div class="bar-row"><span class="lab">+ global program, rank 3, total counts</span><div class="bar-track"><div class="bar-fill" style="width:90.1%"></div></div><span class="val">0.072</span></div>
+    <div class="bar-row"><span class="lab"><strong>TF-only, z / ‖z<sub>j</sub>‖</strong></span><div class="bar-track"><div class="bar-fill" style="width:93.3%"></div></div><span class="val"><strong>0.075</strong></span></div>
     <div class="bar-row"><span class="lab">Breadth-penalized z (post hoc)</span><div class="bar-track"><div class="bar-fill hatch" style="width:94.8%"></div></div><span class="val">0.076</span></div>
     <div class="axis" aria-hidden="true"><span></span><div class="ticks"><span>0</span><span>0.02</span><span>0.04</span><span>0.06</span><span>0.08</span></div><span></span></div>
   </div>
@@ -208,6 +210,8 @@ a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
         <tr class="group"><td colspan="5">Scoring</td></tr>
         <tr><td>TF-only, rank by |log FC|</td><td>Large fold changes on barely expressed genes dominate: the top 5,000 targets have median control expression 0.016</td><td class="num">0.0095</td><td class="num">13</td><td><span class="chip dead">dead end</span></td></tr>
         <tr><td><strong>TF-only, rank by |Wald z|</strong></td><td>The same estimates divided by their standard errors. Top-5k precision 11.6%; 8,266 pairs at padj &lt; 0.05, 7.7% of them known</td><td class="num"><strong>0.059</strong></td><td class="num"><strong>181</strong></td><td><span class="chip keep">keep</span></td></tr>
+        <tr><td>TF-only, rank by |G| (effects divided by the TF’s total response, ‖G<sub>j</sub>‖ = 1)</td><td>Right idea applied to the wrong quantity: without standard errors both the effects and each TF’s norm are dominated by barely expressed genes</td><td class="num">0.0083</td><td class="num">5</td><td><span class="chip dead">dead end</span></td></tr>
+        <tr><td><strong>TF-only, rank by z / ‖z<sub>j</sub>‖</strong></td><td>Each TF’s z divided by its L2 norm over genes before TFs are merged. Same order within every TF; across TFs it stops RacR, IscR, PdhR and Fis from filling the top. No parameter. Top-5k precision falls 11.6% → 10.6%, so it trades depth for precision at the top. AUPRC on responsive TFs 0.118 (vs 0.091). Chosen after comparing about four scores on RegulonDB, so it still needs a held-out check</td><td class="num"><strong>0.075</strong></td><td class="num"><strong>238</strong></td><td><span class="chip keep">keep, confirm</span></td></tr>
 
         <tr class="group"><td colspan="5">Depth and dispersion</td></tr>
         <tr><td>Gene-specific depth slope γ</td><td>Training NLL 1.430 → 1.370. γ is almost the same for every gene (median 0.29, middle half 0.27–0.31), so it corrects size factors that are scaled wrong rather than capturing biology. It also removes the FecI “volume knob” in the sigma model (mean weight 0.64 → 0.08)</td><td class="num">0.059</td><td class="num">173</td><td><span class="chip sup">superseded</span></td></tr>
@@ -217,6 +221,9 @@ a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
         <tr><td>Guide-clustered (sandwich) SE</td><td>~5 guides per TF. For strong effects the clustered SE is 1.4× the model SE, and 1.6× on known edges, so guides disagree most on real targets. Penalizing that disagreement mostly penalizes true edges; with 4 degrees of freedom the estimate is also noisy</td><td class="num">0.024</td><td class="num">97</td><td><span class="chip dead">dead end</span></td></tr>
         <tr><td>Larger of model and clustered SE</td><td>Compromise between the two</td><td class="num">0.043</td><td class="num">125</td><td><span class="chip dead">dead end</span></td></tr>
         <tr><td>Per-guide knockdown strength κ</td><td>Absorbs the guide disagreement (clustered/model SE 1.39 → 0.91), but κ is too free with ~9 cells per guide: 139 of 890 guides go to κ = 0. Its agreement with the TF’s own mRNA knockdown is weak (Spearman −0.15). Significant pairs rise to 14,103, only 5.1% known</td><td class="num">0.052</td><td class="num">161</td><td><span class="chip prom">retry with shrinkage</span></td></tr>
+        <tr><td><strong>Empirical-Bayes shrinkage of effects</strong> (<code>src/shrinkage.py</code>)</td><td>Per-TF adaptive shrinkage (point mass at 0 plus a grid of normals, fitted by EM on effect and SE). For prediction it is the fix: held-out NLL 1.4405 → 1.4303, below the null’s 1.4371, and TFs predicted better than null 39 → 109 of 186 (71 of 83 responsive). Unresponsive TFs get a non-zero share of 0.2% (responsive 10.6%). For ranking it is roughly neutral: |posterior mean| gives AUPRC 0.067 and per-TF mean AP 0.185 (vs 0.176); its lfdr calls are not usable (19,485 at lfdr &lt; 0.05, 3.3% known)</td><td class="num">0.067</td><td class="num">198</td><td><span class="chip keep">keep for prediction</span></td></tr>
+        <tr><td>Held-out guides (<code>--holdout_by guide</code>, <code>src/heldout.py</code>)</td><td>One guide per TF and 20% of control guides held out (2,053 colonies). Raw effects: NLL per count 1.4548, worse than no TF effects (1.4453), better for 32 of 185 TFs. Shrunk effects: 1.4383, better for 102 of 185 (median gain +1.1 nats per colony). The largest remaining losses are strong responders (H-NS, MqsA, Fur), consistent with guide-to-guide differences</td><td class="num">—</td><td class="num">—</td><td><span class="chip keep">done</span></td></tr>
+        <tr><td>Split-half reproducibility (<code>src/reproducibility.py</code>)</td><td>TF-only fitted to two disjoint halves of each TF’s guides, with control guides split too. Overlap of each responsive TF’s top 50 genes: 16% for Wald z, 6% for raw fold changes (chance 1.3%). Global top 500 pairs shared: 59% for Wald z, 68% after per-TF normalization; top 5,000: 39% and 23%</td><td class="num">—</td><td class="num">—</td><td><span class="chip keep">done</span></td></tr>
 
         <tr class="group"><td colspan="5">Shared responses across knockdowns (two-step: fit an offset, refit TF effects on top)</td></tr>
         <tr><td>Shared sigma programs</td><td>One sigma-program mix per knockdown plus one free component, fitted to counts. FecI and the free component absorbed TF-specific responses (RacR, MetJ, KdgR), and MraZ lost all 6 known targets</td><td class="num">0.063</td><td class="num">—</td><td><span class="chip dead">dead end</span></td></tr>
@@ -235,6 +242,30 @@ a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
       </tbody>
     </table>
   </div>
+
+  <h3>Per-TF average precision</h3>
+  <p>AP within each TF’s column, over the 110 TFs with at least 5 RegulonDB edges (57 of them responsive, i.e. at least 5 significant targets). It ignores how TFs are interleaved, so per-TF scaling gives the same per-TF AP as plain |z|. Lift is AP divided by the TF’s share of edges, the AP of a random ranking.</p>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Ranking</th><th class="num">Mean AP</th><th class="num">Median AP</th><th class="num">Mean AP, responsive</th><th class="num">Median lift, responsive</th><th class="num">Better / worse than |z|</th><th class="num">Global AUPRC</th></tr></thead>
+      <tbody>
+        <tr><td>Random</td><td class="num">0.008</td><td class="num">—</td><td class="num">0.009</td><td class="num">1×</td><td class="num">—</td><td class="num">0.005</td></tr>
+        <tr><td>DESeq2</td><td class="num">0.134</td><td class="num">0.021</td><td class="num">0.227</td><td class="num">24×</td><td class="num">19 / 89</td><td class="num">0.047</td></tr>
+        <tr><td>LASSO</td><td class="num">0.066</td><td class="num">0.009</td><td class="num">0.090</td><td class="num">2.8×</td><td class="num">33 / 77</td><td class="num">0.014</td></tr>
+        <tr><td>Sigma + TF, |a·G|</td><td class="num">0.024</td><td class="num">0.009</td><td class="num">0.037</td><td class="num">2.2×</td><td class="num">32 / 78</td><td class="num">0.008</td></tr>
+        <tr><td>TF-only, |a·G| (same as |G| within a TF)</td><td class="num">0.036</td><td class="num">0.010</td><td class="num">0.059</td><td class="num">2.9×</td><td class="num">35 / 75</td><td class="num">0.0095</td></tr>
+        <tr><td><strong>TF-only, |z|</strong> (same as z / ‖z<sub>j</sub>‖ within a TF)</td><td class="num"><strong>0.176</strong></td><td class="num"><strong>0.064</strong></td><td class="num">0.293</td><td class="num">40×</td><td class="num">—</td><td class="num">0.059 / 0.075</td></tr>
+        <tr><td>TF-only, total counts, |z|</td><td class="num">0.173</td><td class="num">0.055</td><td class="num">0.288</td><td class="num">30×</td><td class="num">44 / 62</td><td class="num">0.057</td></tr>
+        <tr><td>+ global program, total counts, |z|</td><td class="num">0.180</td><td class="num">0.063</td><td class="num">0.303</td><td class="num">48×</td><td class="num">53 / 53</td><td class="num">0.072</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <ul>
+    <li>Within a TF, uncertainty is what makes the ranking work: everything without standard errors stays close to random.</li>
+    <li>The global program changes per-TF AP little overall. The exceptions are the broad responders it targets: RacR 0.042 → 0.492 (partly circular, since RacR helps define the program) and IscR 0.039 → 0.083.</li>
+    <li>Large regulons stay hard: CRP is only about 3× random despite 311 significant targets. Nac (509 edges, no response) and FNR (141 edges, 2 targets) are at random, as expected for inactive TFs.</li>
+    <li>Per-TF AP is noisy for TFs with few edges: with 5 known edges one hit moves it a lot.</li>
+  </ul>
 </section>
 
 <section id="bottlenecks">
@@ -275,7 +306,7 @@ a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
     <li>The median TF has 3 significant targets; these have hundreds. RacR represses the Rac prophage, so its knockdown likely triggers a broad stress response that is real but mostly indirect.</li>
     <li>Within a single TF the ranking works: across 57 responsive TFs with at least 5 known edges, the median per-TF AP is 0.17 (mean 0.29), against 0.059 globally. Most of the loss happens when the TFs are merged into one list.</li>
     <li>Removing hub genes lowers AUPRC to 0.051, because hubs still carry real edges. The problem is on the TF side.</li>
-    <li>A crude correction, |z| / √(1 + significant targets / 50), raises AUPRC to 0.076 and known edges in the top 500 from 181 to 239. Its form was chosen after looking at RegulonDB, so it only shows the size of the headroom.</li>
+    <li>Putting TFs on the same scale before merging them fixes most of this. The parameter-free z / ‖z<sub>j</sub>‖ raises AUPRC to 0.075 and known edges in the top 500 from 181 to 238, about as much as a hand-tuned breadth penalty (0.076, 239). What remains is within the broad responders themselves: their real targets are mixed with hundreds of indirect ones.</li>
   </ul>
 
   <h3>3. No model-selection criterion without RegulonDB</h3>
@@ -287,36 +318,42 @@ a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 <section id="next">
   <h2>Next things to try, ranked by importance</h2>
+  <p>Done since the last version: per-TF AP and AUPRC restricted to responsive TFs are now part of <code>notebooks/comparison.ipynb</code>, together with the z / ‖z<sub>j</sub>‖ score and the total-count and global-program fits.</p>
   <ol class="steps">
     <li><div class="body">
-      <h3>Separate direct from indirect effects for broad responders</h3>
-      <p class="why">This is where most of the measured headroom is (bottleneck 2), and it is the same question as the cascade concern about A. Three routes, from cheapest:</p>
+      <h3>Shared evaluation with held-out splits</h3>
+      <p class="why">The last three gains (per-TF scaling, global program rank, total counts) were all picked while looking at RegulonDB. One module, used by both lines of work, should fix the splits once and score every model the same way:</p>
       <ul>
-        <li><strong>Leave-one-out global program</strong> on the total-counts model: correct TF <span class="m">j</span> with programs fitted without TF <span class="m">j</span>. The broad responders currently help define the programs (RacR loads +39 on the SOS/prophage program, against a median TF loading of about 5), so part of the 0.072 may be circular. Leave-one-out shows how much of each response other knockdowns really share. Choose the rank with step 2, not AUPRC.</li>
-        <li><strong>Per-TF sparsity prior on direct targets</strong>: a principled version of the breadth penalty, e.g. empirical Bayes with a TF-specific share of direct targets.</li>
-        <li><strong>Sparse TF→TF activity changes (A′)</strong> within a knockdown, e.g. RacR knockdown → stress-TF activity. This is the route for any response that leave-one-out shows is unique to one TF.</li>
+        <li><strong>Held-out RegulonDB edges</strong>: a fixed half of the TFs (or of each TF’s edges) used only for scoring, so a prior-guided model can use the other half.</li>
+        <li><strong>Split-half reproducibility</strong>: fit two halves of each TF’s guides (controls split too) and correlate the z scores. It needs no labels and chooses ranks and prior strengths.</li>
+        <li><strong>Held-out knockdowns</strong>: predict the response of a TF the model never saw, where a prior should help most.</li>
       </ul>
-      <div class="kv"><span><b>Expected effect</b> large; up to +30% known edges in the top 500</span><span><b>Cost</b> hours (leave-one-out) to days (A′)</span></div>
+      <div class="kv"><span><b>Expected effect</b> validates or rejects the recent gains; enables honest tuning</span><span><b>Cost</b> about a day</span></div>
     </div></li>
     <li><div class="body">
-      <h3>Build a model-selection criterion that does not use RegulonDB</h3>
-      <p class="why">This unblocks step 1 and step 5, which each need a strength or rank chosen honestly. Options: split-half reproducibility (fit two halves of each TF’s cells or guides and correlate z), or held-out NLL scored only on pairs that could respond, with no control-cell leakage.</p>
-      <div class="kv"><span><b>Expected effect</b> enables honest tuning</span><span><b>Cost</b> about a day</span></div>
+      <h3>Make total counts and z / ‖z<sub>j</sub>‖ the default, and re-baseline</h3>
+      <p class="why">Total counts fits best and needs no depth slope; per-TF scaling is the largest single ranking gain and has no parameter. Confirm both on the held-out half of RegulonDB from step 1, then regenerate the figures so later variants compare against one baseline.</p>
+      <div class="kv"><span><b>Expected effect</b> AUPRC about 0.072–0.075 as the new reference</span><span><b>Cost</b> hours</span></div>
     </div></li>
     <li><div class="body">
-      <h3>Report metrics on what is detectable</h3>
-      <p class="why">Add per-TF AP and AUPRC restricted to responsive TFs next to the global number, for us and DESeq2 alike. Otherwise the 41% ceiling hides real gains and the comparison with DESeq2 looks flatter than it is.</p>
-      <div class="kv"><span><b>Expected effect</b> clearer comparisons</span><span><b>Cost</b> hours</span></div>
+      <h3>Separate direct from indirect effects in broad responders</h3>
+      <p class="why">This is where the remaining headroom is: per-TF AP for CRP, IHF and Fis stays at 0.03–0.13 although each changes hundreds of genes. Per-TF scaling cannot help here because it does not reorder genes within a TF.</p>
+      <ul>
+        <li><strong>Leave-one-out global program</strong> on the total-count fit: correct TF <span class="m">j</span> with programs fitted without TF <span class="m">j</span>, rank chosen by step 1. The current version lifts RacR’s AP from 0.04 to 0.49, but RacR helps define the program that corrects it (loading +39 against a median of about 5).</li>
+        <li><strong>Per-TF sparsity prior on direct targets</strong>, e.g. empirical Bayes with a TF-specific share of direct targets.</li>
+        <li><strong>Sparse TF→TF activity changes (A′)</strong> within a knockdown, for responses that leave-one-out shows are unique to one TF.</li>
+      </ul>
+      <div class="kv"><span><b>Expected effect</b> moderate globally, large for a few TFs</span><span><b>Cost</b> hours (leave-one-out) to days (A′)</span></div>
     </div></li>
     <li><div class="body">
-      <h3>Make total counts the default and re-baseline</h3>
-      <p class="why">It fits best, needs no depth slope, and gives a consistent dispersion. Regenerate the figures and notebook on it so later variants compare against one baseline.</p>
-      <div class="kv"><span><b>Expected effect</b> small (AUPRC 0.057 vs 0.059); simpler model</span><span><b>Cost</b> hours</span></div>
+      <h3>Prior-guided model on the same splits</h3>
+      <p class="why">The parallel line of work: G anchored by the training half of RegulonDB, with condition-specific TF activities, scored with the same module. Activities that come out near zero would identify the inactive TFs (Nac, FNR, NarL) behind the 41% recall ceiling.</p>
+      <div class="kv"><span><b>Expected effect</b> measures what prior knowledge adds, and where it misleads</span><span><b>Cost</b> days, after step 1</span></div>
     </div></li>
     <li><div class="body">
       <h3>Per-guide κ with shrinkage</h3>
-      <p class="why">Put a prior on log κ (normal around 0) so each guide has to earn its deviation, with the prior width chosen by step 2. This should make padj meaningful for strong effects. An alternative is to take κ from the TF’s own mRNA knockdown, measurable for 82 TFs.</p>
-      <div class="kv"><span><b>Expected effect</b> better calibration; ranking effect unknown</span><span><b>Cost</b> hours, after step 2</span></div>
+      <p class="why">A prior on log κ (normal around 0), with its width chosen by split-half reproducibility, so each guide has to earn its deviation. This should make padj meaningful for strong effects. An alternative is to take κ from the TF’s own mRNA knockdown, measurable for 82 TFs.</p>
+      <div class="kv"><span><b>Expected effect</b> better calibration; ranking effect unknown</span><span><b>Cost</b> hours, after step 1</span></div>
     </div></li>
     <li><div class="body">
       <h3>Revisit the sigma-factor model last</h3>
