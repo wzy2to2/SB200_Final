@@ -106,14 +106,65 @@ def check_model(data):
           f"{int(no_cells.sum())} TFs without cells have a = {float(model.a[no_cells].abs().max()):.1f}")
 
 
-def check_wald(data):
+def check_kappa_wald(data):
+    """Per-guide knockdown strengths: kappa has mean 1 per TF after projection,
+    and the Wald closed form still matches brute force with kappa in the TF column."""
+    from train import guide_index
+    pert = data.pert.numpy()
+    labels = np.array([f"{p}_{i % 3}" for i, p in enumerate(pert)])
+    guide, guide_tf, _ = guide_index(labels, pert)
     disp = estimate_dispersion(data.counts, data.log_s, data.strain, data.is_control)
     P_scale, P_tilde = initial_loadings(data, None, 1)
     has_cells = torch.bincount(data.pert[data.pert >= 0], minlength=data.n_regulators) > 0
     model = GRN(data.n_cells, data.n_genes, data.n_regulators, len(data.strain_names),
-                torch.as_tensor(np.log(disp["alpha"])), P_scale, P_tilde, a_mask=has_cells)
+                torch.as_tensor(np.log(disp["alpha"])), P_scale, P_tilde, a_mask=has_cells,
+                guide=guide, guide_tf=guide_tf)
     cells = torch.arange(data.n_cells)
-    fit(model, data, cells, [_Stage("joint", 200, {"W": .01, "P": .01, "a": .02, "G": .001, "beta": .01})],
+    fit(model, data, cells, [_Stage("joint", 200, {"P": .01, "a": .02, "G": .001, "beta": .01, "kappa": .05})],
+        lam_sigma=0.0, log_every=100)
+    k = model.kappa.detach()
+    mean = torch.zeros(data.n_regulators).index_add_(0, guide_tf, k) / torch.bincount(
+        guide_tf, minlength=data.n_regulators).clamp(min=1)
+    assert (k >= 0).all() and torch.allclose(mean[guide_tf], torch.ones_like(k), atol=1e-5)
+    assert k.std() > 0, "kappa did not move"
+    # a TF whose guides all reach 0 is reset to 1
+    j0 = int(guide_tf[0])
+    with torch.no_grad():
+        model.kappa[guide_tf == j0] = 0.0
+        model.project_()
+    assert torch.allclose(model.kappa[guide_tf == j0], torch.ones(int((guide_tf == j0).sum())))
+    # guides without training cells stay at 1 and are left out of the mean
+    per_tf = torch.bincount(guide_tf, minlength=data.n_regulators)
+    u0 = int(torch.nonzero(per_tf[guide_tf] >= 2)[0])          # a guide whose TF has other guides
+    seen = torch.ones(len(guide_tf), dtype=torch.bool)
+    seen[u0] = False
+    m2 = GRN(data.n_cells, data.n_genes, data.n_regulators, len(data.strain_names),
+             torch.as_tensor(np.log(disp["alpha"])), P_scale, P_tilde, a_mask=has_cells,
+             guide=guide, guide_tf=guide_tf, guide_seen=seen)
+    with torch.no_grad():
+        m2.kappa.copy_(torch.rand(len(guide_tf)) * 2)
+        m2.project_()
+    others = (guide_tf == guide_tf[u0]) & seen
+    assert m2.kappa[u0] == 1 and torch.allclose(m2.kappa[others].mean(), torch.tensor(1.0))
+    _, se = wald_tf_only(model, data, cells)
+    genes = np.arange(0, data.n_genes, 25)
+    brute = wald_tf_only_bruteforce(model, data, cells, genes)
+    fin = np.isfinite(brute)
+    assert (fin == np.isfinite(se[genes])).all()
+    assert np.allclose(se[genes][fin], brute[fin], rtol=1e-8)
+    print(f"ok  per-guide kappa: mean 1 per TF (sd {float(k.std()):.3f}); Wald closed form matches brute force")
+
+
+def check_wald(data, depth_slope=False):
+    disp = estimate_dispersion(data.counts, data.log_s, data.strain, data.is_control)
+    P_scale, P_tilde = initial_loadings(data, None, 1)
+    has_cells = torch.bincount(data.pert[data.pert >= 0], minlength=data.n_regulators) > 0
+    model = GRN(data.n_cells, data.n_genes, data.n_regulators, len(data.strain_names),
+                torch.as_tensor(np.log(disp["alpha"])), P_scale, P_tilde, a_mask=has_cells,
+                depth_slope=depth_slope)
+    cells = torch.arange(data.n_cells)
+    fit(model, data, cells, [_Stage("joint", 200, {"W": .01, "P": .01, "a": .02, "G": .001, "beta": .01,
+                                                   "gamma": .01})],
         lam_sigma=0.0, log_every=100)
     _, se = wald_tf_only(model, data, cells)
     genes = np.arange(0, data.n_genes, 25)
@@ -127,9 +178,20 @@ def check_wald(data):
         g = int(data.tf_gene_idx[j])
         if g >= 0:
             assert np.isinf(se[g, j])
+    # cluster-robust SE: closed form vs brute-force sandwich, with 3 pseudo-guides per perturbation group
+    cluster = (data.pert + 1).numpy() * 3 + np.arange(data.n_cells) % 3
+    _, se_model, se_c, n_cl = wald_tf_only(model, data, cells, cluster=cluster)
+    assert np.allclose(se_model, se, equal_nan=True)
+    brute_c = wald_tf_only_bruteforce(model, data, cells, genes, cluster=cluster)
+    keep_tf = n_cl > 1
+    mine = se_c[genes][:, keep_tf] / np.sqrt(n_cl[keep_tf] / (n_cl[keep_tf] - 1))
+    fin = np.isfinite(brute_c[:, keep_tf])
+    assert (fin == np.isfinite(mine)).all()
+    assert np.allclose(mine[fin], brute_c[:, keep_tf][fin], rtol=1e-8)
     p = np.array([[0.01, np.nan], [0.04, 0.5], [0.03, 0.2]])
     assert np.allclose(bh_by_column(p), [[0.03, np.nan], [0.04, 0.5], [0.04, 0.4]], equal_nan=True)
-    print(f"ok  Wald SE closed form matches brute-force inverse on {len(genes)} genes; BH")
+    print(f"ok  Wald SE (model-based and cluster-robust) closed form matches brute force on {len(genes)} genes"
+          f"{' (with depth slope)' if depth_slope else ''}; BH")
 
 
 if __name__ == "__main__":
@@ -139,3 +201,5 @@ if __name__ == "__main__":
     check_data(data, sub)
     check_model(data)
     check_wald(data)
+    check_wald(data, depth_slope=True)
+    check_kappa_wald(data)

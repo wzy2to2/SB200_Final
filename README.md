@@ -6,12 +6,15 @@ from E.coli Perturb-seq data.
 
 The current state of the sigma + TF negative binomial model, its results and
 next steps are written up in [`docs/baseline_report.md`](docs/baseline_report.md).
+The later variants and ablations, the bottlenecks and ranked next steps are in
+[`docs/status_report.html`](docs/status_report.html).
 
 ## Repository contents
 
 - `src/`: GRN model (`model.py`), data loading (`data.py`), dispersion
   estimation (`dispersion.py`), training (`train.py`), Wald uncertainty for the
-  TF-only model (`uncertainty.py`), RegulonDB (`regulondb.py`), operon proxy
+  TF-only model (`uncertainty.py`), a robust low-rank response shared across
+  knockdowns (`global_program.py`), RegulonDB (`regulondb.py`), operon proxy
   (`operons.py`) and evaluation (`evaluate.py`) code.
 - `data/`: prepared TF-gene, sigma factor-gene networks, TF list, E. coli gene
   coordinates, and local AnnData datasets. The large `.h5ad` files are excluded from Git.
@@ -22,7 +25,9 @@ next steps are written up in [`docs/baseline_report.md`](docs/baseline_report.md
 - `notebooks/comparison.ipynb`: loads model weights, calculates summary
   statistics, and plots precision–recall and ROC curves.
 - `tests/check_model.py`: quick checks of the model code.
-- `docs/`: implementation plan and baseline report.
+- `docs/`: implementation plan, baseline report and status report;
+  `docs/figures/` holds slide figures, their captions (`captions.md`) and the
+  scripts that draw them (`make_figures.py`, `make_schematic.py`).
 
 ## Environment
 
@@ -73,9 +78,34 @@ python src/train.py --model tf_only --out results/holdout/grn_tf_only_ho.pt --ho
 python src/train.py --model sigma   --out results/holdout/grn_sigma_ho.pt   --holdout 0.2 --steps1 5000 --steps2 20000
 ```
 
-`python src/train.py --help` lists all options. Each checkpoint stores the
+Variants (all off by default):
+
+```bash
+# total-count size factors: fits better than median of ratios (proposed default)
+python src/train.py --model tf_only --size_factor total --out results/grn_tf_only_total.pt --steps2 20000
+python src/uncertainty.py results/grn_tf_only_total.pt
+
+# robust rank-3 response shared across knockdowns, then TF effects refitted on top of it
+python src/global_program.py results/grn_tf_only_total.pt --rank 3 --out results/global_program_total_rank3.pt
+python src/train.py --model tf_only --size_factor total --offset_from results/global_program_total_rank3.pt \
+    --out results/grn_tf_on_global_total_rank3.pt --steps2 20000
+python src/uncertainty.py results/grn_tf_on_global_total_rank3.pt
+```
+
+Other options: `--depth_slope` (gene-specific depth slope), `--guide_key spacer`
+(per-guide knockdown strength), `--model shared` with `--w_level perturbation`
+and `--extra_components` (sigma programs without TF effects, usable as an
+offset), and `uncertainty.py --cluster_key spacer` (guide-clustered standard
+errors). `--offset_from` refuses an offset computed with a different size
+factor or depth slope. `python src/train.py --help` lists all options. Each checkpoint stores the
 TF–gene weights in `state_dict['W']` (genes × TFs, positive = activation),
 the same format as `results/grn_lasso.pt`.
+
+## Figures
+
+`python docs/figures/make_figures.py` redraws the slide figures from the fitted
+models and prints the numbers quoted in `docs/figures/captions.md`;
+`python docs/figures/make_schematic.py` draws the activity-matrix schematic.
 
 ## Comparison notebook
 

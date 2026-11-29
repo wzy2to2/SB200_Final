@@ -43,6 +43,17 @@ class GRN(nn.Module):
     if and only if P_tilde >= 0, and P_kg / sum_k P_kg is unchanged.
 
     n_sigma=1 with no sigma_sets gives the TF-only model (W == 1).
+
+    cell_group (optional, n_cells long) makes cells share rows of W: W then has
+    one row per group (e.g. per perturbation) instead of one per cell.
+    group_offset (optional, n_groups x n_genes, needs cell_group) is a fixed
+    term added to log mu for every cell of a group, e.g. shared programs fitted
+    beforehand.
+
+    depth_slope=True adds a per-gene slope gamma_g on the log size factor,
+    log mu_ig += gamma_g log s_i, so a gene's counts may scale faster or slower
+    than sequencing depth (log s is centred on the controls, so P keeps its
+    meaning as the control-cell level).
     """
 
     def __init__(
@@ -61,6 +72,12 @@ class GRN(nn.Module):
         p_floor=1e-6,
         eps=1e-8,
         seed=0,
+        cell_group=None,
+        group_offset=None,
+        depth_slope=False,
+        guide=None,
+        guide_tf=None,
+        guide_seen=None,
     ):
         super().__init__()
         n_sigma = P_tilde_init.shape[0]
@@ -68,13 +85,23 @@ class GRN(nn.Module):
         G = torch.randn(n_regulators, n_genes, generator=generator)
         G = G / G.norm(dim=1, keepdim=True)
 
-        self.W = nn.Parameter(torch.full((n_cells, n_sigma), 1.0 / n_sigma))
+        n_rows = n_cells if cell_group is None else int(cell_group.max()) + 1
+        self.W = nn.Parameter(torch.full((n_rows, n_sigma), 1.0 / n_sigma))
         self.P = nn.Parameter(P_tilde_init.clone().float())
         self.a = nn.Parameter(torch.full((n_regulators,), float(a_init)))
         self.G = nn.Parameter(G)
         self.beta = (
             nn.Parameter(torch.zeros(n_strains, n_genes)) if batch_offset else None
         )
+        self.gamma = nn.Parameter(torch.zeros(n_genes)) if depth_slope else None
+        # Per-guide knockdown strength kappa (mean 1 over each TF's guides): a cell
+        # with guide u for TF j has its TF effect scaled to kappa_u * a_j G_jg.
+        assert (guide is None) == (guide_tf is None), "guide and guide_tf go together"
+        self.kappa = None if guide is None else nn.Parameter(torch.ones(len(guide_tf)))
+        self.register_buffer("guide", None if guide is None else guide.long())
+        self.register_buffer("guide_tf", None if guide_tf is None else guide_tf.long())
+        # guides with training cells; the others keep kappa = 1 (None = all guides)
+        self.register_buffer("guide_seen", None if guide_seen is None else guide_seen.bool())
         if sigma_sets is None:
             sigma_sets = torch.zeros(n_sigma, n_genes, dtype=torch.bool)
         if a_mask is None:
@@ -83,6 +110,10 @@ class GRN(nn.Module):
         self.register_buffer("log_theta", -log_alpha.float())
         self.register_buffer("sigma_sets", sigma_sets.bool())
         self.register_buffer("a_mask", a_mask.bool())
+        assert group_offset is None or cell_group is not None, "group_offset needs cell_group"
+        # None buffers are left out of the state_dict, so older checkpoints still load
+        self.register_buffer("cell_group", None if cell_group is None else cell_group.long())
+        self.register_buffer("group_offset", None if group_offset is None else group_offset.float())
         self.p_floor = p_floor
         self.eps = eps
         with torch.no_grad():
@@ -99,20 +130,33 @@ class GRN(nn.Module):
         return self.P * self.P_scale
 
     def log_mu(self, idx, log_s, pert, strain):
-        WP = self.W[idx] @ self.loadings()
+        rows = idx if self.cell_group is None else self.cell_group[idx]
+        WP = self.W[rows] @ self.loadings()
         out = log_s.unsqueeze(1) + torch.log(WP + self.eps)
+        if self.gamma is not None:
+            out = out + log_s.unsqueeze(1) * self.gamma
         # sum_j A_ij G_jg = sum_j a_j G_jg - a_j* G_j*g for the knocked-down TF j*.
         # The first term is the same in every cell, so it is folded into P:
         # P'_kg = P_kg exp(sum_j a_j G_jg) >= 0 iff P >= 0, and the prior is
         # invariant to per-gene scaling, so the model is unchanged. Keeping it
         # explicit forces P to chase exp(a G) with additive steps, which
         # destabilizes the joint fit.
-        knocked_down = (pert >= 0).unsqueeze(1).to(out.dtype)
+        knocked_down = self.kd_weight(idx, pert).unsqueeze(1).to(out.dtype)
         j = pert.clamp(min=0)
         out = out - knocked_down * (self.a[j].unsqueeze(1) * self.G[j])
         if self.beta is not None:
             out = out + self.beta[strain]
+        if self.group_offset is not None:
+            out = out + self.group_offset[rows]
         return out
+
+    def kd_weight(self, idx, pert):
+        """Per-cell multiplier of the knocked-down TF's effect: 0 for controls,
+        kappa of the cell's guide (or 1 without per-guide strengths) otherwise."""
+        w = (pert >= 0).to(self.a.dtype)
+        if self.kappa is not None:
+            w = w * self.kappa[self.guide[idx].clamp(min=0)]
+        return w
 
     def nll(self, x, log_mu, keep):
         """Summed NB negative log-likelihood over entries where keep is True."""
@@ -138,6 +182,19 @@ class GRN(nn.Module):
         self.G.copy_(torch.where(norms > 0, self.G / norms.clamp(min=1e-30), self.G))
         if self.beta is not None:
             self.beta[0].zero_()
+        if self.kappa is not None:  # kappa >= 0 with mean 1 over each TF's (seen) guides
+            self.kappa.clamp_(min=0.0)
+            R = self.a.shape[0]
+            seen = (torch.ones_like(self.kappa) if self.guide_seen is None
+                    else self.guide_seen.to(self.kappa.dtype))
+            zeros = torch.zeros(R, dtype=self.kappa.dtype, device=self.kappa.device)
+            total = zeros.index_add(0, self.guide_tf, self.kappa * seen)
+            count = zeros.index_add(0, self.guide_tf, seen)
+            mean = total / count.clamp(min=1)
+            # unseen guides, and every guide of a TF whose guides all reached 0, are reset to 1
+            ok = (total > 0)[self.guide_tf] & (seen > 0)
+            self.kappa.copy_(torch.where(ok, self.kappa / mean[self.guide_tf].clamp(min=1e-30),
+                                         torch.ones_like(self.kappa)))
 
     @torch.no_grad()
     def export_W(self):

@@ -36,6 +36,21 @@ def size_factors(counts, is_control, exclude=None):
     return log_s - log_s[np.asarray(is_control)].mean()
 
 
+def total_count_factors(counts, is_control, exclude=None):
+    """Log total counts per cell over the non-excluded genes, scaled so the
+    controls' geometric mean is 1. Returns log size factors, shape (n_cells,)."""
+    counts = sp.csr_matrix(counts, dtype=np.float64)
+    use = np.ones(counts.shape[1], dtype=bool) if exclude is None else ~np.asarray(exclude)
+    total = np.asarray(counts[:, np.flatnonzero(use)].sum(axis=1)).ravel()
+    if (total <= 0).any():
+        raise ValueError("some cells have no counts on the non-excluded genes")
+    log_s = np.log(total)
+    return log_s - log_s[np.asarray(is_control)].mean()
+
+
+SIZE_FACTORS = {"ratio": size_factors, "total": total_count_factors}
+
+
 @dataclass
 class GRNData:
     """Perturb-seq counts and design for the GRN model.
@@ -114,13 +129,15 @@ class GRNData:
         strain_key="batch",
         exclude=("dcas9", "tetr"),
         drop_flagged=False,
+        size_factor="ratio",
     ):
         """Build model inputs from an AnnData with raw counts in `layer`.
 
         Cells must be controls or knockdowns of a TF in `regulator_names`.
         `drop_flagged` removes cells with `cassette_mutation_flag`; it is off
         by default because flagged cells knock down their target as strongly
-        as unflagged ones in adata_filt.
+        as unflagged ones in adata_filt. `size_factor` is "ratio" (median of
+        ratios, `size_factors`) or "total" (total counts, `total_count_factors`).
         """
         obs = adata.obs
         if drop_flagged:
@@ -144,7 +161,7 @@ class GRNData:
 
         excluded = np.isin(gene_names, list(exclude))
         counts = sp.csr_matrix(adata.layers[layer] if layer else adata.X)
-        log_s = size_factors(counts, is_control, exclude=excluded)
+        log_s = SIZE_FACTORS[size_factor](counts, is_control, exclude=excluded)
         tf_gene_idx = np.array([gene_index.get(r, -1) for r in regulator_names])
 
         return cls(
