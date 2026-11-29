@@ -13,9 +13,11 @@ The later variants and ablations, the bottlenecks and ranked next steps are in
 
 - `src/`: GRN model (`model.py`), data loading (`data.py`), dispersion
   estimation (`dispersion.py`), training (`train.py`), Wald uncertainty for the
-  TF-only model (`uncertainty.py`), a robust low-rank response shared across
-  knockdowns (`global_program.py`), RegulonDB (`regulondb.py`), operon proxy
-  (`operons.py`) and evaluation (`evaluate.py`) code.
+  TF-only model (`uncertainty.py`), empirical Bayes shrinkage of TF effects
+  (`shrinkage.py`), held-out prediction scored per TF (`heldout.py`),
+  split-half reproducibility across guides (`reproducibility.py`), a robust
+  low-rank response shared across knockdowns (`global_program.py`), RegulonDB
+  (`regulondb.py`), operon proxy (`operons.py`) and evaluation (`evaluate.py`) code.
 - `data/`: prepared TF-gene, sigma factor-gene networks, TF list, E. coli gene
   coordinates, and local AnnData datasets. The large `.h5ad` files are excluded from Git.
 - `results/`: DESeq2, GRN_lasso, and our fitted model results used for comparisons;
@@ -25,7 +27,8 @@ The later variants and ablations, the bottlenecks and ranked next steps are in
 - `notebooks/comparison.ipynb`: loads model weights, calculates summary
   statistics, and plots precision–recall and ROC curves.
 - `tests/check_model.py`: quick checks of the model code.
-- `docs/`: implementation plan, baseline report and status report;
+- `docs/`: implementation plan, baseline report, status report (all variants
+  and results) and the working presentation draft (`presentation_draft.html`);
   `docs/figures/` holds slide figures, their captions (`captions.md`) and the
   scripts that draw them (`make_figures.py`, `make_schematic.py`).
 
@@ -91,6 +94,29 @@ python src/train.py --model tf_only --size_factor total --offset_from results/gl
     --out results/grn_tf_on_global_total_rank3.pt --steps2 20000
 python src/uncertainty.py results/grn_tf_on_global_total_rank3.pt
 ```
+
+Held-out guides and split-half reproducibility (no RegulonDB involved):
+
+```bash
+# hold out one guide per TF and 20% of control guides; score raw and shrunk effects per TF
+python src/train.py --model null    --holdout 0.2 --holdout_by guide --out results/holdout/grn_null_guide_ho.pt    --steps2 20000
+python src/train.py --model tf_only --holdout 0.2 --holdout_by guide --out results/holdout/grn_tf_only_guide_ho.pt --steps2 20000
+python src/uncertainty.py results/holdout/grn_tf_only_guide_ho.pt
+python src/shrinkage.py results/holdout/grn_tf_only_guide_ho.pt      # posterior mean, SD and lfdr -> *_eb.pt
+python src/heldout.py results/holdout/grn_tf_only_guide_ho.pt --null results/holdout/grn_null_guide_ho.pt \
+    --eb results/holdout/grn_tf_only_guide_ho_eb.pt --out results/holdout/heldout_gain_guide.csv
+
+# fit two disjoint halves of each TF's guides, then compare their rankings
+python src/train.py --model tf_only --holdout 0.5 --holdout_by guide --out results/holdout/grn_tf_only_halfA.pt --steps2 20000
+python src/train.py --model tf_only --holdout 0.5 --holdout_by guide --holdout_complement \
+    --out results/holdout/grn_tf_only_halfB.pt --steps2 20000
+# (run uncertainty.py and shrinkage.py on both halves first)
+python src/reproducibility.py results/holdout/grn_tf_only_halfA.pt results/holdout/grn_tf_only_halfB.pt \
+    --out results/holdout/reproducibility_by_tf.csv
+```
+
+Only the two CSV summaries are kept in the repository; the checkpoints can be
+regenerated with the commands above.
 
 Other options: `--depth_slope` (gene-specific depth slope), `--guide_key spacer`
 (per-guide knockdown strength), `--model shared` with `--w_level perturbation`
