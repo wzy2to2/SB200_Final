@@ -1,0 +1,355 @@
+<title>SB200 GRN Model Status</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Serif:ital,wght@0,500;1,400;1,500&display=swap">
+<style>
+/* Layout: a single reading column (~70ch) with wide tables that scroll in place; lab-notebook register, cool slate neutrals, one blue accent. */
+:root {
+  --bg: #f7f8fa;
+  --surface: #ffffff;
+  --ink: #15191f;
+  --ink-2: #4a5260;
+  --muted: #7b8391;
+  --rule: #dde1e7;
+  --accent: #1f5fbf;
+  --accent-soft: #e6eefb;
+  --keep: #1d7a4f;      --keep-bg: #e3f3ea;
+  --prom: #9a6200;      --prom-bg: #fcf0d9;
+  --dead: #a3342b;      --dead-bg: #fbe7e5;
+  --sup: #5a6372;       --sup-bg: #eceef2;
+  --bar: #1f5fbf;       --bar-ref: #8a93a3;
+  --font-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-math: "IBM Plex Serif", Georgia, "Times New Roman", serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  --step--1: 0.84rem; --step-0: 1rem; --step-1: 1.2rem; --step-2: 1.5rem; --step-3: 2rem;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #12151a; --surface: #1a1e25; --ink: #e8ebf0; --ink-2: #b3bac6; --muted: #8790a0; --rule: #2c323c;
+    --accent: #7fb0ff; --accent-soft: #1d2a40;
+    --keep: #6fd3a2; --keep-bg: #16301f; --prom: #f0c060; --prom-bg: #33280f;
+    --dead: #ff9b90; --dead-bg: #3a1c1a; --sup: #aab2c0; --sup-bg: #262b33;
+    --bar: #7fb0ff; --bar-ref: #6b7484;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #12151a; --surface: #1a1e25; --ink: #e8ebf0; --ink-2: #b3bac6; --muted: #8790a0; --rule: #2c323c;
+  --accent: #7fb0ff; --accent-soft: #1d2a40;
+  --keep: #6fd3a2; --keep-bg: #16301f; --prom: #f0c060; --prom-bg: #33280f;
+  --dead: #ff9b90; --dead-bg: #3a1c1a; --sup: #aab2c0; --sup-bg: #262b33;
+  --bar: #7fb0ff; --bar-ref: #6b7484;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--ink);
+  font-family: var(--font-body); font-size: var(--step-0); line-height: 1.6;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 2.5rem 4rem;
+}
+main { max-width: 52rem; margin: 0 auto; display: flex; flex-direction: column; gap: 3rem; }
+section { display: flex; flex-direction: column; gap: 1rem; min-width: 0; }
+h1, h2, h3 { text-wrap: balance; line-height: 1.25; margin: 0; }
+h1 { font-size: var(--step-3); font-weight: 600; letter-spacing: -0.01em; }
+h2 { font-size: var(--step-2); font-weight: 600; padding-bottom: 0.4rem; border-bottom: 1px solid var(--rule); }
+h3 { font-size: var(--step-1); font-weight: 600; margin-top: 0.5rem; }
+p, ul, ol { margin: 0; max-width: 68ch; }
+ul, ol { padding-left: 1.3rem; display: flex; flex-direction: column; gap: 0.4rem; }
+.eyebrow { font-family: var(--font-mono); font-size: var(--step--1); letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.lede { color: var(--ink-2); font-size: var(--step-1); line-height: 1.5; }
+header { display: flex; flex-direction: column; gap: 0.6rem; }
+.meta { color: var(--muted); font-size: var(--step--1); }
+code, .mono { font-family: var(--font-mono); font-size: 0.88em; }
+code { background: var(--sup-bg); padding: 0.05em 0.3em; border-radius: 3px; }
+strong { font-weight: 600; }
+.summary { background: var(--surface); border: 1px solid var(--rule); border-radius: 6px; padding: 1.25rem 1.4rem; display: flex; flex-direction: column; gap: 0.6rem; }
+.summary ul { gap: 0.55rem; }
+
+/* math */
+.eq { background: var(--surface); border: 1px solid var(--rule); border-left: 3px solid var(--accent); border-radius: 4px; padding: 1rem 1.2rem; overflow-x: auto; display: flex; flex-direction: column; gap: 0.55rem; }
+.eq .line { font-family: var(--font-math); font-size: 1.12rem; white-space: nowrap; }
+.eq .note { font-family: var(--font-body); font-size: var(--step--1); color: var(--ink-2); white-space: normal; }
+.m { font-family: var(--font-math); font-style: italic; }
+.m sub, .m sup, .eq sub, .eq sup { font-size: 0.72em; }
+.up { font-style: normal; }
+
+/* tables */
+.table-wrap { overflow-x: auto; border: 1px solid var(--rule); border-radius: 6px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; font-size: 0.92rem; }
+th, td { text-align: left; padding: 0.55rem 0.75rem; border-bottom: 1px solid var(--rule); vertical-align: top; }
+th { font-size: var(--step--1); font-weight: 600; color: var(--ink-2); background: var(--bg); white-space: nowrap; }
+tr:last-child td { border-bottom: none; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; font-family: var(--font-mono); font-size: 0.86rem; }
+tr.group td { background: var(--bg); font-size: var(--step--1); font-weight: 600; color: var(--muted); letter-spacing: 0.05em; text-transform: uppercase; padding-block: 0.4rem; }
+.chip { display: inline-block; font-size: 0.74rem; font-weight: 600; letter-spacing: 0.02em; padding: 0.1rem 0.5rem; border-radius: 999px; white-space: nowrap; }
+.keep { color: var(--keep); background: var(--keep-bg); }
+.prom { color: var(--prom); background: var(--prom-bg); }
+.dead { color: var(--dead); background: var(--dead-bg); }
+.sup  { color: var(--sup);  background: var(--sup-bg); }
+
+/* AUPRC bars */
+.bars { background: var(--surface); border: 1px solid var(--rule); border-radius: 6px; padding: 1rem 1.2rem; display: flex; flex-direction: column; gap: 0.45rem; }
+.bar-row { display: grid; grid-template-columns: minmax(9rem, 15rem) 1fr 3.6rem; gap: 0.75rem; align-items: center; font-size: 0.86rem; }
+.bar-row .lab { color: var(--ink-2); min-width: 0; }
+.bar-track { position: relative; height: 0.8rem; background: var(--bg); border-radius: 2px; }
+.bar-fill { position: absolute; inset: 0 auto 0 0; background: var(--bar); border-radius: 2px; }
+.bar-fill.ref { background: var(--bar-ref); }
+.bar-fill.hatch { background: repeating-linear-gradient(135deg, var(--bar) 0 4px, transparent 4px 7px); }
+.bar-row .val { font-family: var(--font-mono); font-variant-numeric: tabular-nums; text-align: right; color: var(--ink); }
+.axis { display: grid; grid-template-columns: minmax(9rem, 15rem) 1fr 3.6rem; gap: 0.75rem; font-family: var(--font-mono); font-size: 0.72rem; color: var(--muted); }
+.axis .ticks { display: flex; justify-content: space-between; }
+.caption { font-size: var(--step--1); color: var(--muted); max-width: 68ch; }
+
+/* ranked steps */
+.steps { list-style: none; padding: 0; counter-reset: step; gap: 1rem; }
+.steps > li { counter-increment: step; display: grid; grid-template-columns: 2.2rem 1fr; gap: 0.75rem; background: var(--surface); border: 1px solid var(--rule); border-radius: 6px; padding: 1rem 1.1rem; }
+.steps > li::before { content: counter(step); font-family: var(--font-mono); font-weight: 500; font-size: 1.1rem; color: var(--accent); background: var(--accent-soft); width: 2.2rem; height: 2.2rem; display: grid; place-items: center; border-radius: 4px; }
+.steps .body { display: flex; flex-direction: column; gap: 0.45rem; min-width: 0; }
+.steps h3 { margin: 0; font-size: 1.05rem; }
+.steps .why { color: var(--ink-2); }
+.kv { display: flex; flex-wrap: wrap; gap: 0.4rem 1.2rem; font-size: var(--step--1); color: var(--muted); }
+.kv b { color: var(--ink-2); font-weight: 600; }
+
+pre { margin: 0; font-family: var(--font-mono); font-size: 0.82rem; line-height: 1.55; background: var(--surface); border: 1px solid var(--rule); border-radius: 6px; padding: 0.9rem 1rem; overflow-x: auto; color: var(--ink); }
+a { color: var(--accent); }
+a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (max-width: 560px) {
+  .bar-row, .axis { grid-template-columns: 7.5rem 1fr 3rem; }
+  .eq .line { font-size: 1rem; }
+}
+</style>
+
+<main>
+<header>
+  <span class="eyebrow">SB200 · CRISPRi TF-knockdown GRN · status as of 24 Nov 2026</span>
+  <h1>SB200 GRN Model Status</h1>
+  <p class="lede">Where the model stands after the last round of variants: the equation we recommend, what each ablation showed, what limits us now, and what to try next.</p>
+  <p class="meta">Data: 10,209 cells (782 non-targeting controls), 3,936 genes, 186 TFs, two strains (DE122, LCE75). Evaluation: 731,910 TF–gene pairs against 3,621 RegulonDB edges at the “confirmed” or “strong” evidence levels; a random ranking scores AUPRC 0.0049.</p>
+</header>
+
+<section class="summary" aria-label="Summary">
+  <span class="eyebrow">Summary</span>
+  <ul>
+    <li><strong>Best ranking:</strong> the TF-only model scored by Wald z gives AUPRC <strong>0.059</strong> and 181 known edges in the top 500. DESeq2 gives 0.047 and 168. The gain over our first version (0.0095) comes from scoring by uncertainty; the model itself did not change.</li>
+    <li><strong>Calibration fixes don’t move the ranking.</strong> Total-count size factors, re-estimated dispersion, guide-clustered errors and per-guide knockdown strength all leave AUPRC between 0.022 and 0.059. Total counts does fit the data better and should become the default.</li>
+    <li><strong>Two bottlenecks dominate.</strong> 41% of RegulonDB edges belong to TFs whose knockdown changes almost nothing, which caps recall for any method. At the top of the ranking, five broad-responder TFs (RacR, IscR, PdhR, Fis, H-NS) supply most false positives.</li>
+    <li><strong>Most promising lead:</strong> correcting the total-counts TF-only fit with a robust rank-3 “global program” gives AUPRC <strong>0.072</strong> and 204 known edges in the top 500. It is not validated yet: the broad responders help define the programs that then correct them.</li>
+    <li><strong>Next:</strong> separate direct from indirect effects for broad responders (starting with a leave-one-out global program), and build a model-selection criterion that does not use RegulonDB.</li>
+  </ul>
+</section>
+
+<section id="model">
+  <h2>Current model</h2>
+  <h3>Recommended: TF-only negative binomial model</h3>
+  <div class="eq" role="math" aria-label="TF-only model equations">
+    <div class="line"><span class="m">X<sub>ig</sub></span> ~ NB(<span class="m">μ<sub>ig</sub></span>, <span class="m">α<sub>g</sub></span>)</div>
+    <div class="line">log <span class="m">μ<sub>ig</sub></span> = log <span class="m">s<sub>i</sub></span> + <span class="m">c<sub>g</sub></span> + <span class="m">β<sub>b(i), g</sub></span> − <span class="m">a<sub>t(i)</sub> G<sub>t(i), g</sub></span></div>
+    <div class="line"><span class="m">a<sub>j</sub></span> ≥ 0,&nbsp;&nbsp; ‖<span class="m">G<sub>j</sub></span>‖<sub>2</sub> = 1,&nbsp;&nbsp; <span class="m">β</span><sub>DE122, <span class="m">g</span></sub> = 0,&nbsp;&nbsp; last term = 0 in control cells</div>
+    <div class="line"><span class="m">δ<sub>jg</sub></span> = <span class="m">a<sub>j</sub> G<sub>jg</sub></span>,&nbsp;&nbsp; <span class="m">z<sub>jg</sub></span> = <span class="m">δ̂<sub>jg</sub></span> / SE(<span class="m">δ̂<sub>jg</sub></span>),&nbsp;&nbsp; BH within each TF</div>
+  </div>
+  <ul>
+    <li><span class="m">i</span> is a cell, <span class="m">g</span> a gene, <span class="m">j</span> a TF. <span class="m">t(i)</span> is the TF targeted by cell <span class="m">i</span>’s guide, and <span class="m">b(i)</span> is its strain.</li>
+    <li><span class="m">s<sub>i</sub></span> is the cell’s size factor, fixed before fitting. The headline numbers use DESeq2 median-of-ratios against the controls. <strong>Total counts</strong> fits better and is the proposed default.</li>
+    <li><span class="m">α<sub>g</sub></span> is estimated on the control cells, DESeq2-style (gene-wise estimate, trend α(μ) = a<sub>0</sub> + a<sub>1</sub>/μ, shrinkage toward the trend), and held fixed.</li>
+    <li><span class="m">−δ<sub>jg</sub></span> is the log fold change of gene <span class="m">g</span> when TF <span class="m">j</span> is knocked down; positive <span class="m">δ</span> means activation. Each gene is then a separate NB GLM, so the Wald standard error has a closed form, checked against brute-force inversion to 10<sup>−14</sup>.</li>
+    <li>Because <span class="m">A</span> is fixed by the design (a TF’s activity is <span class="m">a<sub>j</sub></span> everywhere except in its own knockdown cells), <span class="m">G</span> is identified without any prior. Its rows are each TF’s total knockdown response: direct targets plus indirect effects.</li>
+  </ul>
+
+  <h3>Full model with every optional term</h3>
+  <div class="eq" role="math" aria-label="Full model equation">
+    <div class="line">log <span class="m">μ<sub>ig</sub></span> = (1 + <span class="m">γ<sub>g</sub></span>) log <span class="m">s<sub>i</sub></span> + log(Σ<sub><span class="m">k</span></sub> <span class="m">W<sub>r(i), k</sub> P<sub>kg</sub></span> + ε) + <span class="m">β<sub>b(i), g</sub></span> − <span class="m">κ<sub>u(i)</sub> a<sub>t(i)</sub> G<sub>t(i), g</sub></span> + <span class="m">o<sub>t(i), g</sub></span></div>
+    <div class="note">With one sigma component, no slope, κ = 1 and no offset, this reduces to the TF-only model above (P<sub>1g</sub> = e<sup>c<sub>g</sub></sup>).</div>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Term</th><th>Meaning</th><th>Switch in <code>src/train.py</code></th><th>Status</th></tr></thead>
+      <tbody>
+        <tr><td><span class="m">W, P</span></td><td>Sigma-factor programs <span class="m">P</span> (7 sigma factors, RegulonDB sigma-set prior), mixed per cell or per perturbation by <span class="m">W</span> (simplex)</td><td><code>--model sigma</code>, <code>--w_level</code>, <code>--extra_components</code></td><td><span class="chip dead">not useful yet</span></td></tr>
+        <tr><td><span class="m">s<sub>i</sub></span></td><td>Size factor: median of ratios or total counts</td><td><code>--size_factor ratio|total</code></td><td><span class="chip keep">use total</span></td></tr>
+        <tr><td><span class="m">γ<sub>g</sub></span></td><td>Gene-specific depth slope</td><td><code>--depth_slope</code></td><td><span class="chip sup">superseded</span></td></tr>
+        <tr><td><span class="m">β</span></td><td>Strain offset per gene (LCE75 vs DE122)</td><td>on; <code>--no_batch_offset</code> turns it off</td><td><span class="chip keep">keep</span></td></tr>
+        <tr><td><span class="m">κ<sub>u</sub></span></td><td>Knockdown strength of guide <span class="m">u</span> (κ ≥ 0, mean 1 per TF)</td><td><code>--guide_key spacer</code></td><td><span class="chip prom">needs shrinkage</span></td></tr>
+        <tr><td><span class="m">o<sub>jg</sub></span></td><td>Fixed offset for a shared response, from a robust low-rank fit of the fold-change table</td><td><code>--offset_from</code> (+ <code>src/global_program.py</code>)</td><td><span class="chip prom">promising</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section id="ablations">
+  <h2>Ablations and variants</h2>
+  <p>Every ranking is scored on the same 731,910 pairs. “Known in top 500” counts RegulonDB edges among the 500 highest-scoring pairs. Nothing was tuned on RegulonDB except where noted.</p>
+
+  <div class="bars" role="img" aria-label="AUPRC by method, drawn to scale from 0 to 0.08">
+    <div class="bar-row"><span class="lab">Random</span><div class="bar-track"><div class="bar-fill ref" style="width:6.1%"></div></div><span class="val">0.005</span></div>
+    <div class="bar-row"><span class="lab">TF-only, |log FC|</span><div class="bar-track"><div class="bar-fill" style="width:11.9%"></div></div><span class="val">0.0095</span></div>
+    <div class="bar-row"><span class="lab">LASSO</span><div class="bar-track"><div class="bar-fill ref" style="width:17.5%"></div></div><span class="val">0.014</span></div>
+    <div class="bar-row"><span class="lab">DESeq2</span><div class="bar-track"><div class="bar-fill ref" style="width:58.8%"></div></div><span class="val">0.047</span></div>
+    <div class="bar-row"><span class="lab">TF-only + per-guide κ</span><div class="bar-track"><div class="bar-fill" style="width:64.6%"></div></div><span class="val">0.052</span></div>
+    <div class="bar-row"><span class="lab">TF-only, total counts</span><div class="bar-track"><div class="bar-fill" style="width:70.9%"></div></div><span class="val">0.057</span></div>
+    <div class="bar-row"><span class="lab"><strong>TF-only, |Wald z|</strong></span><div class="bar-track"><div class="bar-fill" style="width:73.8%"></div></div><span class="val"><strong>0.059</strong></span></div>
+    <div class="bar-row"><span class="lab">+ global program, rank 3</span><div class="bar-track"><div class="bar-fill" style="width:82.5%"></div></div><span class="val">0.066</span></div>
+    <div class="bar-row"><span class="lab">+ global program, rank 3, total counts</span><div class="bar-track"><div class="bar-fill" style="width:90.1%"></div></div><span class="val">0.072</span></div>
+    <div class="bar-row"><span class="lab">Breadth-penalized z (post hoc)</span><div class="bar-track"><div class="bar-fill hatch" style="width:94.8%"></div></div><span class="val">0.076</span></div>
+    <div class="axis" aria-hidden="true"><span></span><div class="ticks"><span>0</span><span>0.02</span><span>0.04</span><span>0.06</span><span>0.08</span></div><span></span></div>
+  </div>
+  <p class="caption">AUPRC on one scale from 0 to 0.08. Grey bars are references. The hatched bar uses a score whose form was chosen after looking at RegulonDB, so it estimates headroom and is not a result.</p>
+
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Variant</th><th>What changed and what it showed</th><th class="num">AUPRC</th><th class="num">Top 500</th><th>Verdict</th></tr></thead>
+      <tbody>
+        <tr class="group"><td colspan="5">References</td></tr>
+        <tr><td>DESeq2</td><td>Per-TF Wald test; only its 9,230 significant pairs are scored</td><td class="num">0.047</td><td class="num">168</td><td><span class="chip sup">reference</span></td></tr>
+        <tr><td>LASSO</td><td>Earlier regression baseline</td><td class="num">0.014</td><td class="num">—</td><td><span class="chip sup">reference</span></td></tr>
+
+        <tr class="group"><td colspan="5">Scoring</td></tr>
+        <tr><td>TF-only, rank by |log FC|</td><td>Large fold changes on barely expressed genes dominate: the top 5,000 targets have median control expression 0.016</td><td class="num">0.0095</td><td class="num">13</td><td><span class="chip dead">dead end</span></td></tr>
+        <tr><td><strong>TF-only, rank by |Wald z|</strong></td><td>The same estimates divided by their standard errors. Top-5k precision 11.6%; 8,266 pairs at padj &lt; 0.05, 7.7% of them known</td><td class="num"><strong>0.059</strong></td><td class="num"><strong>181</strong></td><td><span class="chip keep">keep</span></td></tr>
+
+        <tr class="group"><td colspan="5">Depth and dispersion</td></tr>
+        <tr><td>Gene-specific depth slope γ</td><td>Training NLL 1.430 → 1.370. γ is almost the same for every gene (median 0.29, middle half 0.27–0.31), so it corrects size factors that are scaled wrong rather than capturing biology. It also removes the FecI “volume knob” in the sigma model (mean weight 0.64 → 0.08)</td><td class="num">0.059</td><td class="num">173</td><td><span class="chip sup">superseded</span></td></tr>
+        <tr><td>Total-count size factors, α re-estimated</td><td>log total counts = 1.35 × log s (r = 0.998). NLL 1.356, the best fit; refitting with γ gives γ ≈ 0. The dispersion floor a<sub>0</sub> falls 0.076 → 0.023. Smaller α raises |z| by ~31% for well-expressed genes; the 3,054 newly significant pairs are only 2.2% known</td><td class="num">0.057</td><td class="num">164</td><td><span class="chip keep">adopt as default</span></td></tr>
+
+        <tr class="group"><td colspan="5">Uncertainty and guide heterogeneity</td></tr>
+        <tr><td>Guide-clustered (sandwich) SE</td><td>~5 guides per TF. For strong effects the clustered SE is 1.4× the model SE, and 1.6× on known edges, so guides disagree most on real targets. Penalizing that disagreement mostly penalizes true edges; with 4 degrees of freedom the estimate is also noisy</td><td class="num">0.024</td><td class="num">97</td><td><span class="chip dead">dead end</span></td></tr>
+        <tr><td>Larger of model and clustered SE</td><td>Compromise between the two</td><td class="num">0.043</td><td class="num">125</td><td><span class="chip dead">dead end</span></td></tr>
+        <tr><td>Per-guide knockdown strength κ</td><td>Absorbs the guide disagreement (clustered/model SE 1.39 → 0.91), but κ is too free with ~9 cells per guide: 139 of 890 guides go to κ = 0. Its agreement with the TF’s own mRNA knockdown is weak (Spearman −0.15). Significant pairs rise to 14,103, only 5.1% known</td><td class="num">0.052</td><td class="num">161</td><td><span class="chip prom">retry with shrinkage</span></td></tr>
+
+        <tr class="group"><td colspan="5">Shared responses across knockdowns (two-step: fit an offset, refit TF effects on top)</td></tr>
+        <tr><td>Shared sigma programs</td><td>One sigma-program mix per knockdown plus one free component, fitted to counts. FecI and the free component absorbed TF-specific responses (RacR, MetJ, KdgR), and MraZ lost all 6 known targets</td><td class="num">0.063</td><td class="num">—</td><td><span class="chip dead">dead end</span></td></tr>
+        <tr><td>Robust global program, rank 1</td><td>Mostly sequencing depth under the old size factors (loading vs depth ρ = −0.77)</td><td class="num">0.061</td><td class="num">—</td><td><span class="chip dead">dead end</span></td></tr>
+        <tr><td>Robust global program, rank 3</td><td>1/SE²-weighted, Huber-robust rank-3 fit of the fold-change table. Top 1,000 has 299 known edges (TF-only 267). IscR’s significant targets fall 1,100 → 164 and PdhR’s 684 → 84, but CRP’s known targets fall 49 → 26 and MraZ’s 6 → 0. Rank chosen by AUPRC</td><td class="num">0.066</td><td class="num">191</td><td><span class="chip prom">promising</span></td></tr>
+        <tr><td>Global program, rank 3, total counts</td><td>The programs read as known stress responses: SOS/prophage (LexA regulon 14×; RacR, DnaA), colanic-acid capsule (20×; H-NS, PdhR, IscR…), and a nucleoid / toxin–antitoxin / stringent axis (σ54 up, GadE/X down; MqsA, HU, DksA). After the TF refit, top 1,000 has 312 known edges (251 without the program). RacR’s significant targets fall 1,177 → 8, keeping 4 of its 5 known; IscR’s 1,153 → 229 and PdhR’s 724 → 129. CRP’s known targets fall 69 → 27. RacR loads heavily on the program that removes its response, so part of the gain may be circular; rank 3 was carried over, not re-chosen</td><td class="num">0.072</td><td class="num">204</td><td><span class="chip prom">best so far, unvalidated</span></td></tr>
+
+        <tr class="group"><td colspan="5">Sigma-factor model</td></tr>
+        <tr><td>Sigma + TF, per-cell W</td><td>Worse than TF-only for 136 of 186 TFs. Before the depth fix, its better fit came mostly from FecI acting as a second depth correction (weight vs size factor r = −0.95 / −0.84). No standard errors yet</td><td class="num">0.008</td><td class="num">—</td><td><span class="chip dead">not useful yet</span></td></tr>
+
+        <tr class="group"><td colspan="5">Data, diagnostics and evaluation</td></tr>
+        <tr><td>rspR knockdown cells restored</td><td>55 clones were labelled with the old name ydfH. Recovered rspR → rspA/rspB repression (z = −6.3, −8.0)</td><td class="num">—</td><td class="num">—</td><td><span class="chip keep">done</span></td></tr>
+        <tr><td>Held-out NLL (20% of cells)</td><td>TF-only 1.460 vs null 1.456; sigma 2.23. Leaks control information, its fold-in step for held-out cells is flawed, and per-entry averages over mostly unaffected genes can’t separate models</td><td class="num">—</td><td class="num">—</td><td><span class="chip dead">needs redesign</span></td></tr>
+        <tr><td>Polar effects</td><td>None of the top 100 new edges is an operon neighbour of the knocked-down TF</td><td class="num">—</td><td class="num">—</td><td><span class="chip keep">not an issue</span></td></tr>
+        <tr><td>RegulonDB prior on G</td><td>Many false positives are weak-evidence RegulonDB edges (MetJ → met genes, NsrR → hmp) or plausible biology. 275 TF→TF effects across 40 knockdowns, but cascade signatures are weak. A prior would leak the answer key and probably hurt</td><td class="num">—</td><td class="num">—</td><td><span class="chip dead">not pursued</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section id="bottlenecks">
+  <h2>Current bottlenecks</h2>
+
+  <h3>1. Recall is capped by the experiment</h3>
+  <p>Where each of the 3,621 RegulonDB edges ends up under the Wald ranking (headline fit):</p>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>What happens to the edge</th><th class="num">Edges</th><th class="num">In top 5,000</th><th>Fixable by modeling?</th></tr></thead>
+      <tbody>
+        <tr><td>The TF’s knockdown has almost no response (fewer than 5 significant targets)</td><td class="num">1,475 (41%)</td><td class="num">40</td><td>No</td></tr>
+        <tr><td>Target barely expressed (control mean &lt; 0.1 normalized counts)</td><td class="num">604 (17%)</td><td class="num">57</td><td>Barely</td></tr>
+        <tr><td>Responsive TF and expressed target, but missed (median |z| = 1.0)</td><td class="num">1,001 (28%)</td><td class="num">0</td><td>Little</td></tr>
+        <tr><td>Recovered at padj &lt; 0.05</td><td class="num">541 (15%)</td><td class="num">483</td><td>—</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <ul>
+    <li>103 of 186 TFs show essentially no response. Several are knocked down well but are probably inactive in this growth condition. <strong>Nac</strong> holds 509 edges, but its own mRNA is almost absent (0.08), as expected for a nitrogen-limitation regulator. <strong>FNR</strong> (141 edges) is knocked down to log<sub>2</sub> −2.35 but has 2 significant targets; FNR is an anaerobic regulator. <strong>NarL</strong> (62 edges) has none.</li>
+    <li>DESeq2 and any other perturbation-based method share this ceiling. Restricted to responsive TFs, our AUPRC is 0.091.</li>
+  </ul>
+
+  <h3>2. Broad responders flood the top of the ranking</h3>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>TF</th><th class="num">Significant targets</th><th class="num">Pairs in top 1,000</th><th class="num">Known among them</th></tr></thead>
+      <tbody>
+        <tr><td>RacR</td><td class="num">1,216</td><td class="num">157</td><td class="num">3%</td></tr>
+        <tr><td>IscR</td><td class="num">1,100</td><td class="num">118</td><td class="num">4%</td></tr>
+        <tr><td>PdhR</td><td class="num">684</td><td class="num">49</td><td class="num">10%</td></tr>
+        <tr><td>Fis</td><td class="num">478</td><td class="num">43</td><td class="num">2%</td></tr>
+        <tr><td>Fur (for contrast)</td><td class="num">121</td><td class="num">34</td><td class="num">79%</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <ul>
+    <li>The median TF has 3 significant targets; these have hundreds. RacR represses the Rac prophage, so its knockdown likely triggers a broad stress response that is real but mostly indirect.</li>
+    <li>Within a single TF the ranking works: across 57 responsive TFs with at least 5 known edges, the median per-TF AP is 0.17 (mean 0.29), against 0.059 globally. Most of the loss happens when the TFs are merged into one list.</li>
+    <li>Removing hub genes lowers AUPRC to 0.051, because hubs still carry real edges. The problem is on the TF side.</li>
+    <li>A crude correction, |z| / √(1 + significant targets / 50), raises AUPRC to 0.076 and known edges in the top 500 from 181 to 239. Its form was chosen after looking at RegulonDB, so it only shows the size of the headroom.</li>
+  </ul>
+
+  <h3>3. No model-selection criterion without RegulonDB</h3>
+  <p>The held-out NLL can’t tell the null model from TF-only, so every choice so far (program rank, prior strengths, κ) has either been fixed by hand or picked by AUPRC. That is mild tuning on the evaluation set, and it blocks the fixes above that need a strength parameter.</p>
+
+  <h3>4. Significance is miscalibrated for strong effects</h3>
+  <p>Guides knock their TF down with different strength, so for strong effects the model standard error is about 40% too small and padj is anti-conservative. This matters for significance calls, much less for the ranking.</p>
+</section>
+
+<section id="next">
+  <h2>Next things to try, ranked by importance</h2>
+  <ol class="steps">
+    <li><div class="body">
+      <h3>Separate direct from indirect effects for broad responders</h3>
+      <p class="why">This is where most of the measured headroom is (bottleneck 2), and it is the same question as the cascade concern about A. Three routes, from cheapest:</p>
+      <ul>
+        <li><strong>Leave-one-out global program</strong> on the total-counts model: correct TF <span class="m">j</span> with programs fitted without TF <span class="m">j</span>. The broad responders currently help define the programs (RacR loads +39 on the SOS/prophage program, against a median TF loading of about 5), so part of the 0.072 may be circular. Leave-one-out shows how much of each response other knockdowns really share. Choose the rank with step 2, not AUPRC.</li>
+        <li><strong>Per-TF sparsity prior on direct targets</strong>: a principled version of the breadth penalty, e.g. empirical Bayes with a TF-specific share of direct targets.</li>
+        <li><strong>Sparse TF→TF activity changes (A′)</strong> within a knockdown, e.g. RacR knockdown → stress-TF activity. This is the route for any response that leave-one-out shows is unique to one TF.</li>
+      </ul>
+      <div class="kv"><span><b>Expected effect</b> large; up to +30% known edges in the top 500</span><span><b>Cost</b> hours (leave-one-out) to days (A′)</span></div>
+    </div></li>
+    <li><div class="body">
+      <h3>Build a model-selection criterion that does not use RegulonDB</h3>
+      <p class="why">This unblocks step 1 and step 5, which each need a strength or rank chosen honestly. Options: split-half reproducibility (fit two halves of each TF’s cells or guides and correlate z), or held-out NLL scored only on pairs that could respond, with no control-cell leakage.</p>
+      <div class="kv"><span><b>Expected effect</b> enables honest tuning</span><span><b>Cost</b> about a day</span></div>
+    </div></li>
+    <li><div class="body">
+      <h3>Report metrics on what is detectable</h3>
+      <p class="why">Add per-TF AP and AUPRC restricted to responsive TFs next to the global number, for us and DESeq2 alike. Otherwise the 41% ceiling hides real gains and the comparison with DESeq2 looks flatter than it is.</p>
+      <div class="kv"><span><b>Expected effect</b> clearer comparisons</span><span><b>Cost</b> hours</span></div>
+    </div></li>
+    <li><div class="body">
+      <h3>Make total counts the default and re-baseline</h3>
+      <p class="why">It fits best, needs no depth slope, and gives a consistent dispersion. Regenerate the figures and notebook on it so later variants compare against one baseline.</p>
+      <div class="kv"><span><b>Expected effect</b> small (AUPRC 0.057 vs 0.059); simpler model</span><span><b>Cost</b> hours</span></div>
+    </div></li>
+    <li><div class="body">
+      <h3>Per-guide κ with shrinkage</h3>
+      <p class="why">Put a prior on log κ (normal around 0) so each guide has to earn its deviation, with the prior width chosen by step 2. This should make padj meaningful for strong effects. An alternative is to take κ from the TF’s own mRNA knockdown, measurable for 82 TFs.</p>
+      <div class="kv"><span><b>Expected effect</b> better calibration; ranking effect unknown</span><span><b>Cost</b> hours, after step 2</span></div>
+    </div></li>
+    <li><div class="body">
+      <h3>Revisit the sigma-factor model last</h3>
+      <p class="why">Only with one W per perturbation, total-count size factors and standard errors, so it can use the Wald ranking. Until then it answers a different question (does a knockdown shift sigma-factor usage) and should not be used to correct TF effects.</p>
+      <div class="kv"><span><b>Expected effect</b> unclear</span><span><b>Cost</b> days</span></div>
+    </div></li>
+  </ol>
+</section>
+
+<section id="files">
+  <h2>Result files</h2>
+  <p>In <code>results/</code>, each fit next to its <code>_wald.pt</code> scores where one exists. Files marked “local” are not in the repository; the commands below and in the code docstrings regenerate them.</p>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>File</th><th>Contents</th><th>Where</th></tr></thead>
+      <tbody>
+        <tr><td><code>deseq2.csv</code>, <code>grn_lasso.pt</code></td><td>Baselines</td><td>repository</td></tr>
+        <tr><td><code>grn_tf_only.pt</code> + <code>_wald</code></td><td>Headline TF-only fit and Wald scores</td><td>repository</td></tr>
+        <tr><td><code>grn_sigma.pt</code>, <code>holdout/</code></td><td>Sigma + TF fit; null, TF-only and sigma fits with 20% of cells held out</td><td>repository</td></tr>
+        <tr><td><code>grn_tf_only_total.pt</code> + <code>_wald</code></td><td>TF-only with total-count size factors (proposed default)</td><td>repository</td></tr>
+        <tr><td><code>global_program_total_rank3.pt</code>, <code>grn_tf_on_global_total_rank3.pt</code> + <code>_wald</code></td><td>Rank-3 global program on total counts and the TF refit on it (AUPRC 0.072)</td><td>repository</td></tr>
+        <tr><td><code>global_program_rank3.pt</code>, <code>grn_tf_on_global_rank3.pt</code> + <code>_wald</code></td><td>Rank-3 global program with median-of-ratios size factors (superseded)</td><td>local</td></tr>
+        <tr><td><code>grn_tf_only_depth.pt</code> + <code>_wald</code>, <code>grn_sigma_depth.pt</code></td><td>TF-only and sigma + TF with depth slope (superseded by total counts)</td><td>local</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Removed as dead ends: shared sigma programs and their TF refit, the rank-1 global program and its TF refit, the per-guide κ fits, the guide-clustered Wald files, and the total-counts fit with depth slope.</p>
+  <pre>python src/train.py --model tf_only --size_factor total --out results/grn_tf_only_total.pt --steps2 20000
+python src/uncertainty.py results/grn_tf_only_total.pt                       # Wald SE, z, BH padj
+python src/uncertainty.py results/grn_tf_only_total.pt --cluster_key spacer  # guide-clustered SE (diagnostic)
+python src/train.py --model tf_only --guide_key spacer ...                   # per-guide knockdown strength
+python src/global_program.py results/grn_tf_only_total.pt --rank 3 --out results/global_program_total_rank3.pt
+python src/train.py --model tf_only --size_factor total --offset_from results/global_program_total_rank3.pt \
+    --out results/grn_tf_on_global_total_rank3.pt --steps2 20000</pre>
+</section>
+</main>
