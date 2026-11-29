@@ -4,6 +4,12 @@ Usage (from the repo root, in the sb200 env):
     python src/train.py --model sigma   --out results/grn_sigma.pt
     python src/train.py --model tf_only --out results/grn_tf_only.pt
     python src/train.py --model null    --out results/grn_null.pt --holdout 0.2
+
+Shared programs, then TF effects on top of them (two steps):
+    python src/train.py --model shared --w_level perturbation --extra_components 1 \
+        --out results/shared_programs.pt
+    python src/train.py --model tf_only --offset_from results/shared_programs.pt \
+        --out results/grn_tf_on_shared.pt
 """
 
 import argparse
@@ -36,12 +42,14 @@ def sigma_sets_from_csv(path, gene_names):
     return sets, names
 
 
-def initial_loadings(data, sigma_sets, n_sigma):
+def initial_loadings(data, sigma_sets, n_sigma, n_free=0):
     """P_scale (control mean of size-normalized counts) and P_tilde init.
 
     P_tilde_kg = K * share_kg so that W = 1/K reproduces the control mean.
     share is uniform over known sigmas of g (SHARE_EPS elsewhere), uniform
-    over all K for genes with no known sigma.
+    over all K for genes with no known sigma. The last n_free rows of
+    sigma_sets are free components (no prior); they start with share 1/K for
+    every gene.
     """
     ctrl = data.is_control
     norm = data.counts[ctrl] / data.log_s[ctrl].exp().unsqueeze(1)
@@ -50,10 +58,14 @@ def initial_loadings(data, sigma_sets, n_sigma):
     P_scale = mean.clamp(min=float(positive.min()) / 10)
     if sigma_sets is None:
         return P_scale, torch.ones(1, data.n_genes)
-    known = sigma_sets.float()
-    share = torch.where(sigma_sets, 1.0, SHARE_EPS)
+    sets = sigma_sets[: n_sigma - n_free]
+    known = sets.float()
+    share = torch.where(sets, 1.0, SHARE_EPS)
     share = torch.where(known.sum(0, keepdim=True) > 0, share, torch.ones_like(share))
     share = share / share.sum(dim=0, keepdim=True)
+    if n_free:
+        share = torch.cat([share * (1 - n_free / n_sigma),
+                           torch.full((n_free, share.shape[1]), 1.0 / n_sigma)])
     return P_scale, n_sigma * share
 
 
@@ -62,9 +74,36 @@ class _Stage:
         self.name, self.steps, self.lr, self.frozen = name, steps, lr, set(frozen)
 
 
+def guide_index(guide_labels, pert):
+    """Index the knockdown cells' guides. Returns per-cell guide ids (-1 for
+    controls), each guide's TF, and the guide names; asserts every guide
+    targets a single TF."""
+    kd = pert >= 0
+    codes, names = pd.factorize(guide_labels[kd])
+    guide = np.full(len(pert), -1)
+    guide[kd] = codes
+    guide_tf = np.full(len(names), -1)
+    guide_tf[codes] = pert[kd]
+    assert (guide_tf[codes] == pert[kd]).all(), "a guide targets several TFs"
+    return torch.as_tensor(guide), torch.as_tensor(guide_tf), list(names)
+
+
+def offset_source_config(shared):
+    """Settings of the fit an --offset_from file was computed from: a shared
+    checkpoint's own config, or for a src/global_program.py file the config of
+    the TF-only checkpoint it factorized."""
+    if "group_offset" not in shared:
+        return shared["config"]
+    if "source_config" in shared:
+        return shared["source_config"]
+    src = Path(shared["config"]["checkpoint"])  # files written before source_config was recorded
+    src = src if src.is_absolute() else PROJECT_ROOT / src
+    return torch.load(src, map_location="cpu", weights_only=False)["config"]
+
+
 def _param_groups(model):
     groups = []
-    for name in ("W", "P", "a", "G", "beta"):
+    for name in ("W", "P", "a", "G", "beta", "gamma", "kappa"):
         p = getattr(model, name)
         if p is None or (name == "W" and model.n_sigma == 1):
             continue
@@ -156,12 +195,14 @@ def heldout_nll(model, data, cells, steps=300, lr=0.01):
     Genes are split in two halves: the held-out cells' sigma activities W_i
     are folded in on even genes with everything else frozen, and the NLL is
     reported on odd genes, so per-cell W never sees the scored entries.
+    With W shared per perturbation group (cell_group), held-out cells use their
+    group's fitted W and nothing is folded in.
     """
     x, log_s, keep, pert, strain = data.batch(cells)
     genes = torch.arange(data.n_genes, device=x.device)
     fold_in = keep & (genes % 2 == 0).unsqueeze(0)
     score = keep & (genes % 2 == 1).unsqueeze(0)
-    if model.n_sigma > 1:
+    if model.n_sigma > 1 and model.cell_group is None:
         for p in model.parameters():
             p.requires_grad_(False)
         model.W.requires_grad_(True)
@@ -195,25 +236,47 @@ def split_cells(pert, holdout, seed):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--model", choices=["sigma", "tf_only", "null"], required=True)
+    parser.add_argument("--model", choices=["sigma", "tf_only", "null", "shared"], required=True,
+                        help="shared = sigma programs (plus free components) without TF effects")
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--adata", type=Path, default=PROJECT_ROOT / "data" / "adata_filt.h5ad")
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--holdout", type=float, default=0.0)
     parser.add_argument("--no_batch_offset", action="store_true")
+    parser.add_argument("--guide_key", default=None,
+                        help="obs column naming each cell's guide (e.g. spacer): learn a knockdown strength "
+                             "kappa per guide, mean 1 over each TF's guides")
+    parser.add_argument("--size_factor", choices=["ratio", "total"], default="ratio",
+                        help="per-cell depth: median-of-ratios against controls, or total counts")
+    parser.add_argument("--depth_slope", action="store_true",
+                        help="per-gene slope on the log size factor (counts may scale non-proportionally with depth)")
+    parser.add_argument("--w_level", choices=["cell", "perturbation"], default="cell",
+                        help="one sigma mix W per cell, or one per perturbation group (controls = one group)")
+    parser.add_argument("--extra_components", type=int, default=0,
+                        help="free components (no sigma prior) added to the sigma programs")
+    parser.add_argument("--offset_from", type=Path, default=None,
+                        help="a --model shared fit, or a file with a precomputed group_offset (src/global_program.py); "
+                             "it becomes a fixed per-perturbation offset and TF effects are fitted on top")
     parser.add_argument("--lam_sigma_frac", type=float, default=0.1,
                         help="lambda_sigma = frac * initial NLL / number of prior pairs")
     parser.add_argument("--steps1", type=int, default=500)
     parser.add_argument("--steps2", type=int, default=2000)
     parser.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
     args = parser.parse_args()
+    if args.model not in ("sigma", "shared") and (args.extra_components or args.w_level != "cell"):
+        parser.error("--extra_components and --w_level apply only to --model sigma or shared")
     torch.manual_seed(args.seed)
     t0 = time.time()
 
     import anndata as ad
     adata = ad.read_h5ad(args.adata)
     regulators = (PROJECT_ROOT / "data" / "tf_list.txt").read_text().split()
-    data = GRNData.from_anndata(adata, regulators).to(args.device)
+    data = GRNData.from_anndata(adata, regulators, size_factor=args.size_factor).to(args.device)
+    guide = guide_tf = guide_names = None
+    if args.guide_key:
+        guide, guide_tf, guide_names = guide_index(adata.obs[args.guide_key].astype(str).to_numpy(),
+                                                   data.pert.cpu().numpy())
+        print(f"guides: {len(guide_tf)} for {len(set(guide_tf.tolist()))} TFs")
     del adata
     print(f"data: {data.n_cells} cells x {data.n_genes} genes, {data.n_regulators} TFs, "
           f"strains {data.strain_names} ({time.time() - t0:.0f}s)")
@@ -223,16 +286,50 @@ def main():
           f"prior var {disp['prior_var']:.3f}, median alpha {np.median(disp['alpha']):.3f}, "
           f"outliers {int(disp['outlier'].sum())} ({time.time() - t0:.0f}s)")
 
-    if args.model == "sigma":
+    if args.model in ("sigma", "shared"):
         sigma_sets, sigma_names = sigma_sets_from_csv(
             PROJECT_ROOT / "data" / "sigma_factor_program.csv", data.gene_names)
+        if args.extra_components:
+            sigma_sets = torch.cat([sigma_sets, torch.zeros(args.extra_components, data.n_genes, dtype=torch.bool)])
+            sigma_names = sigma_names + [f"free{k + 1}" for k in range(args.extra_components)]
     else:
         sigma_sets, sigma_names = None, ["baseline"]
-    P_scale, P_tilde = initial_loadings(data, sigma_sets, len(sigma_names))
+    P_scale, P_tilde = initial_loadings(data, sigma_sets, len(sigma_names),
+                                        args.extra_components if sigma_sets is not None else 0)
+    groups = (data.pert + 1).cpu()  # 0 = controls, j + 1 = knockdown of TF j
+    cell_group = groups if (args.w_level == "perturbation" or args.offset_from) else None
+    group_offset = None
+    if args.offset_from:
+        assert args.model == "tf_only", "--offset_from is for fitting TF effects on top of shared programs"
+        shared = torch.load(args.offset_from, map_location="cpu", weights_only=False)
+        assert list(shared["gene_names"]) == data.gene_names
+        source = offset_source_config(shared)
+        for key, default in (("size_factor", "ratio"), ("depth_slope", False)):
+            if source.get(key, default) != getattr(args, key):
+                parser.error(f"{args.offset_from} comes from a fit with {key}={source.get(key, default)}, "
+                             f"but this fit uses {key}={getattr(args, key)}")
+        if "group_offset" in shared:  # precomputed, e.g. by src/global_program.py
+            group_offset = shared["group_offset"].float()
+        else:  # a --model shared --w_level perturbation checkpoint
+            shared_params = shared["params"]
+            assert "cell_group" in shared_params, "--offset_from needs a --w_level perturbation shared fit"
+            log_wp = torch.log(shared_params["W"] @ (shared_params["P"] * shared_params["P_scale"]) + 1e-8)
+            group_offset = log_wp - log_wp[0]  # relative to controls; the baseline is refitted
+        assert group_offset.shape == (data.n_regulators + 1, data.n_genes), "offset must be (1 + n_TFs) x n_genes"
+        print(f"offset from {args.offset_from}: per-group |offset| median {group_offset.abs().median():.3f}")
     has_cells = torch.bincount(data.pert[data.pert >= 0], minlength=data.n_regulators) > 0
     no_cells = [r for r, h in zip(data.regulator_names, has_cells.tolist()) if not h]
     if no_cells:
         print(f"TFs without knockdown cells (a fixed at 0): {no_cells}")
+
+    if args.holdout > 0:
+        train, test = split_cells(data.pert, args.holdout, args.seed)
+    else:
+        train, test = np.arange(data.n_cells), np.array([], dtype=int)
+    guide_seen = None
+    if guide is not None:  # guides with no training cells keep kappa = 1 and stay out of the mean
+        g_train = guide[torch.as_tensor(train)]
+        guide_seen = torch.bincount(g_train[g_train >= 0], minlength=len(guide_tf)) > 0
 
     model = GRN(
         data.n_cells, data.n_genes, data.n_regulators, len(data.strain_names),
@@ -240,12 +337,9 @@ def main():
         P_scale=P_scale.cpu(), P_tilde_init=P_tilde,
         sigma_sets=sigma_sets, batch_offset=not args.no_batch_offset,
         a_mask=has_cells.cpu(), seed=args.seed,
+        cell_group=cell_group, group_offset=group_offset, depth_slope=args.depth_slope,
+        guide=guide, guide_tf=guide_tf, guide_seen=guide_seen,
     ).to(args.device)
-
-    if args.holdout > 0:
-        train, test = split_cells(data.pert, args.holdout, args.seed)
-    else:
-        train, test = np.arange(data.n_cells), np.array([], dtype=int)
     train_t = torch.as_tensor(train, device=args.device)
 
     lam_sigma = 0.0
@@ -256,13 +350,15 @@ def main():
         lam_sigma = args.lam_sigma_frac * nll0 / int(sigma_sets.sum())
         print(f"lambda_sigma = {lam_sigma:.1f} (initial NLL {nll0:.3e}, {int(sigma_sets.sum())} prior pairs)")
 
-    lr = {"W": 0.01, "P": 0.01, "a": 0.02, "G": 0.001, "beta": 0.01}
+    lr = {"W": 0.01, "P": 0.01, "a": 0.02, "G": 0.001, "beta": 0.01, "gamma": 0.01, "kappa": 0.01}
     lr2 = dict(lr, P=0.003)
     if args.model == "sigma":
         stages = [_Stage("sigma_only", args.steps1, lr, frozen={"a", "G"}),
                   _Stage("joint", args.steps2, lr2)]
     elif args.model == "tf_only":
         stages = [_Stage("joint", args.steps2, lr)]
+    elif args.model == "shared":
+        stages = [_Stage("shared_programs", args.steps1, lr, frozen={"a", "G"})]
     else:
         stages = [_Stage("baseline_only", args.steps2, lr, frozen={"a", "G"})]
     history = fit(model, data, train_t, stages, lam_sigma)
@@ -282,6 +378,7 @@ def main():
         "params": {k: v.detach().cpu() for k, v in model.state_dict().items()},
         "sigma_names": sigma_names,
         "strain_names": data.strain_names,
+        "guide_names": guide_names,
         "dispersion": disp,
         "lam_sigma": lam_sigma,
         "history": history,

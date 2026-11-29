@@ -13,14 +13,23 @@ inverse has a closed form (Woodbury):
 
     Var(delta_jg) = 1/T_jg + t_jg^T M_g^{-1} t_jg / T_jg^2
 
-where T_jg = sum of w over TF j's cells, t_jg = (T_jg, T^LCE75_jg), and M_g is
-the 2x2 (c, b) information minus sum_j t_jg t_jg^T / T_jg, i.e. the (c, b)
-information carried by the control cells.
+where T_jg = sum of w over TF j's cells, t_jg is the sum of w times the
+per-gene nuisance columns over TF j's cells, and M_g is the nuisance
+information minus sum_j t_jg t_jg^T / T_jg (mostly the control cells'). The
+nuisance columns are the intercept, the strain indicator and, for models with
+a depth slope (gamma_g log s_i), the log size factor.
 
 Run from the repo root:
     python src/uncertainty.py results/grn_tf_only.pt
 writes results/grn_tf_only_wald.pt with se, z and padj (genes x TFs, float32;
 padj by Benjamini-Hochberg within each TF across genes, NaN where untested).
+
+The model-based SE treats every cell as an independent replicate. Each TF has
+about 5 guides of different strength, so
+    python src/uncertainty.py results/grn_tf_only.pt --cluster_key spacer
+writes results/grn_tf_only_wald_spacer.pt with cluster-robust (sandwich) SEs
+clustered by guide, p-values from t with (guides - 1) df, and z the normal
+quantile of that p, so ranking by |z| ranks by p.
 """
 
 import argparse
@@ -28,7 +37,9 @@ from pathlib import Path
 
 import numpy as np
 import torch
+import pandas as pd
 from scipy.stats import norm
+from scipy.stats import t as student_t
 
 from data import GRNData
 from model import GRN
@@ -39,88 +50,172 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 def model_from_checkpoint(ckpt, device="cpu"):
     """Rebuild a GRN from a train.py checkpoint."""
     p = ckpt["params"]
-    n_cells, n_sigma = p["W"].shape
+    n_rows, n_sigma = p["W"].shape
+    n_cells = len(p["cell_group"]) if "cell_group" in p else n_rows
     model = GRN(
         n_cells, p["G"].shape[1], p["G"].shape[0], len(ckpt["strain_names"]),
         log_alpha=-p["log_theta"], P_scale=p["P_scale"], P_tilde_init=p["P"],
         sigma_sets=p["sigma_sets"] if n_sigma > 1 else None,
         batch_offset="beta" in p, a_mask=p["a_mask"],
+        cell_group=p.get("cell_group"), group_offset=p.get("group_offset"),
+        depth_slope="gamma" in p, guide=p.get("guide"), guide_tf=p.get("guide_tf"),
+        guide_seen=p.get("guide_seen"),
     )
     model.load_state_dict(p)
     return model.to(device)
 
 
-@torch.no_grad()
-def wald_tf_only(model, data, cells, chunk=2048):
-    """Wald SEs of delta_jg = a_j G_jg for a fitted TF-only model.
+def _nuisance(model, data, log_s, strain):
+    """Per-cell columns of the per-gene nuisance parameters: intercept, strain
+    (if the model has a strain offset), log size factor (if it has a depth slope)."""
+    cols = [torch.ones_like(log_s, dtype=torch.float64)]
+    if model.beta is not None and len(data.strain_names) > 1:
+        cols.append((strain > 0).double())
+    if model.gamma is not None:
+        cols.append(log_s.double())
+    return torch.stack(cols, dim=1)
 
-    Returns effect, se (genes x TFs, float64 numpy). se is inf where a TF has
-    no information on a gene: no cells, or the TF's own (masked) gene.
-    """
-    assert model.n_sigma == 1, "the closed form needs the TF-only model"
+
+@torch.no_grad()
+def _accumulate(model, data, cells, cluster=None, n_clusters=0, chunk=2048):
+    """Per-gene information blocks and, if `cluster` is given, per-cluster score sums.
+
+    A (genes, q, q): nuisance information; B (TFs, genes, q): sum of w * nuisance
+    columns over each TF's cells; T (TFs, genes): sum of w over each TF's cells.
+    SN (clusters, genes, q), Rc (clusters, genes): per-cluster sums of r * nuisance
+    columns and of r, where r = (x - mu) / (1 + alpha mu) is the per-cell score
+    of log mu."""
     R, n_genes = model.G.shape[0], data.n_genes
     dev = data.counts.device
-    lce = len(data.strain_names) > 1 and model.beta is not None
-    S = torch.zeros(n_genes, dtype=torch.float64, device=dev)      # sum w, all cells
-    SL = torch.zeros(n_genes, dtype=torch.float64, device=dev)     # sum w, LCE75 cells
-    T = torch.zeros(R, n_genes, dtype=torch.float64, device=dev)   # sum w, TF j's cells
-    TL = torch.zeros(R, n_genes, dtype=torch.float64, device=dev)  # sum w, TF j's LCE75 cells
     alpha = (-model.log_theta).exp().double()
+    out = {"T": torch.zeros(R, n_genes, dtype=torch.float64, device=dev)}
     for start in range(0, len(cells), chunk):
         idx = cells[start:start + chunk]
         x, log_s, keep, pert, strain = data.batch(idx)
         mu = model.log_mu(idx, log_s, pert, strain).double().exp()
         w = mu / (1 + alpha * mu) * keep
-        is_l = (strain > 0).double().unsqueeze(1)
-        S += w.sum(0)
-        SL += (w * is_l).sum(0)
+        N = _nuisance(model, data, log_s, strain)                    # (cells, q)
+        kw = model.kd_weight(idx, pert).double()                      # TF column is -kw (kappa, or 1)
+        q = N.shape[1]
+        if "A" not in out:
+            out["A"] = torch.zeros(n_genes, q, q, dtype=torch.float64, device=dev)
+            out["B"] = torch.zeros(R, n_genes, q, dtype=torch.float64, device=dev)
+            if cluster is not None:
+                out["SN"] = torch.zeros(n_clusters, n_genes, q, dtype=torch.float64, device=dev)
+                out["Rc"] = torch.zeros(n_clusters, n_genes, dtype=torch.float64, device=dev)
+        out["A"] += torch.einsum("ig,ia,ib->gab", w, N, N)
         kd = pert >= 0
-        T.index_add_(0, pert[kd], w[kd])
-        TL.index_add_(0, pert[kd], (w * is_l)[kd])
+        wk = w * kw.unsqueeze(1)
+        out["T"].index_add_(0, pert[kd], (wk * kw.unsqueeze(1))[kd])
+        out["B"].index_add_(0, pert[kd], wk[kd].unsqueeze(2) * N[kd].unsqueeze(1))
+        if cluster is not None:
+            r = (x.double() - mu) / (1 + alpha * mu) * keep
+            cl = cluster[idx]
+            out["SN"].index_add_(0, cl, r.unsqueeze(2) * N.unsqueeze(1))
+            out["Rc"].index_add_(0, cl, r * torch.where(kd, kw, torch.ones_like(kw)).unsqueeze(1))
+    return out
+
+
+@torch.no_grad()
+def wald_tf_only(model, data, cells, cluster=None, chunk=2048):
+    """Wald SEs of delta_jg = a_j G_jg for a fitted TF-only model.
+
+    Returns effect, se (genes x TFs, float64 numpy). se is inf where a TF has
+    no information on a gene: no cells, or the TF's own (masked) gene.
+
+    With `cluster` (per-cell cluster ids, e.g. the guide; each cluster within
+    one perturbation group), also returns the cluster-robust (sandwich) SE
+        Var(delta_j) = l_j^T (sum_c S_c S_c^T) l_j,   l_j = column j of I^-1,
+    with S_c the score summed over cluster c, scaled by G_j / (G_j - 1) for
+    TF j's G_j clusters, and G_j. se_cluster is inf where G_j < 2.
+    """
+    assert model.n_sigma == 1, "the closed form needs the TF-only model"
+    dev = data.counts.device
+    n_clusters = 0
+    if cluster is not None:
+        cluster = torch.as_tensor(cluster, device=dev).long()
+        n_clusters = int(cluster.max()) + 1
+    acc = _accumulate(model, data, cells, cluster, n_clusters, chunk)
+    A, B, T = acc["A"], acc["B"], acc["T"]
+    R = T.shape[0]
 
     has = T > 0
-    Tsafe = torch.where(has, T, torch.ones_like(T))
-    # M = (c, b) information minus the part explained by the TF columns
-    m11 = S - torch.where(has, T, 0).sum(0)
-    if lce:
-        m12 = SL - torch.where(has, TL, 0).sum(0)
-        m22 = SL - torch.where(has, TL**2 / Tsafe, 0).sum(0)
-        det = m11 * m22 - m12**2
-        quad = (T**2 * m22 - 2 * T * TL * m12 + TL**2 * m11) / det  # t^T M^-1 t
-        ok_gene = det > 1e-12 * (m11 * m22).clamp(min=1e-300)
-    else:
-        quad = T**2 / m11
-        ok_gene = m11 > 0
-    var = 1 / Tsafe + quad / Tsafe**2
-    var = torch.where(has & ok_gene.unsqueeze(0), var, torch.full_like(var, np.inf))
+    inv_T = torch.where(has, 1 / torch.where(has, T, torch.ones_like(T)), torch.zeros_like(T))
+    # Schur complement: nuisance information left after the TF columns (control cells, mostly)
+    M = A - torch.einsum("jga,jgb,jg->gab", B, B, inv_T)
+    eig = torch.linalg.eigvalsh(M)
+    ok_gene = eig[:, 0] > 1e-10 * eig[:, -1].clamp(min=1e-300)
+    M = torch.where(ok_gene[:, None, None], M, torch.eye(M.shape[1], dtype=M.dtype, device=dev))
+    sol = torch.linalg.solve(M.unsqueeze(0).expand(R, -1, -1, -1), B.unsqueeze(-1)).squeeze(-1)  # M^-1 b_j
+    quad = (B * sol).sum(-1)                                           # b^T M^-1 b
+    var = inv_T + quad * inv_T**2
+    valid = has & ok_gene.unsqueeze(0)
+    var = torch.where(valid, var, torch.full_like(var, np.inf))
     se = var.sqrt().T.cpu().numpy()
     effect = model.export_W().double().cpu().numpy()
-    return effect, se
+    if cluster is None:
+        return effect, se
+
+    # Which perturbation group each cluster belongs to (-1 = controls).
+    pert_all = data.pert.to(dev)
+    c_tf = torch.full((n_clusters,), -2, dtype=torch.long, device=dev)
+    c_tf[cluster[cells]] = pert_all[cells]
+    check = torch.zeros(n_clusters, dtype=torch.bool, device=dev)
+    check[cluster[cells]] = True
+    assert (c_tf[cluster[cells]] == pert_all[cells]).all(), "a cluster spans several perturbation groups"
+    used = check.nonzero().squeeze(1)
+    c_tf, SN, Rc = c_tf[used], acc["SN"][used], acc["Rc"][used]
+    kd = c_tf >= 0
+    k = c_tf.clamp(min=0)
+    # Column j of I^-1: nuisance part v_j = M^-1 b_j / T_j; TF-k part 1[k=j]/T_j + b_k^T v_j / T_k.
+    # So l_j^T S_c = v_j^T St_c - 1[c in TF j] Rc_c / T_j with St_c = SN_c - (b_k / T_k) Rc_c.
+    v = sol * inv_T.unsqueeze(-1)                                      # (R, genes, q)
+    St = SN - torch.where(kd[:, None, None], B[k] * inv_T[k].unsqueeze(-1) * Rc.unsqueeze(-1),
+                          torch.zeros_like(SN))
+    Q = torch.einsum("cga,cgb->gab", St, St)
+    Pj = torch.zeros_like(B).index_add_(0, k[kd], St[kd] * Rc[kd].unsqueeze(-1))
+    Uj = torch.zeros_like(T).index_add_(0, k[kd], Rc[kd] ** 2)
+    var_c = (torch.einsum("jga,gab,jgb->jg", v, Q, v) - 2 * (v * Pj).sum(-1) * inv_T + Uj * inv_T**2)
+    n_cl = torch.bincount(k[kd], minlength=R).double()
+    var_c = var_c * torch.where(n_cl > 1, n_cl / (n_cl - 1).clamp(min=1), torch.zeros_like(n_cl)).unsqueeze(1)
+    var_c = torch.where(valid & (n_cl > 1).unsqueeze(1), var_c.clamp(min=0), torch.full_like(var_c, np.inf))
+    return effect, se, var_c.sqrt().T.cpu().numpy(), n_cl.long().cpu().numpy()
 
 
-def wald_tf_only_bruteforce(model, data, cells, genes):
+def wald_tf_only_bruteforce(model, data, cells, genes, cluster=None):
     """Same SEs by building and inverting each gene's full information matrix.
-    For checking the closed form on a few genes."""
+    For checking the closed form on a few genes. With `cluster`, returns the
+    unscaled cluster-robust sandwich SEs instead."""
     x, log_s, keep, pert, strain = data.batch(cells)
     with torch.no_grad():
         mu = model.log_mu(cells, log_s, pert, strain).double().exp()
     alpha = (-model.log_theta).exp().double()
     w = mu / (1 + alpha * mu) * keep
+    r = (x.double() - mu) / (1 + alpha * mu) * keep
     R = model.G.shape[0]
-    X = torch.zeros(len(cells), 2 + R, dtype=torch.float64, device=w.device)
-    X[:, 0] = 1
-    X[:, 1] = (strain > 0).double()
+    N = _nuisance(model, data, log_s, strain)
+    q = N.shape[1]
+    X = torch.zeros(len(cells), q + R, dtype=torch.float64, device=w.device)
+    X[:, :q] = N
     kd = pert >= 0
-    X[kd.nonzero().squeeze(1), 2 + pert[kd]] = -1
+    X[kd.nonzero().squeeze(1), q + pert[kd]] = -model.kd_weight(cells, pert)[kd].double()
+    if cluster is not None:
+        cl = torch.as_tensor(cluster, device=w.device).long()[cells]
+        cl = torch.unique(cl, return_inverse=True)[1]
     out = np.full((len(genes), R), np.inf)
     for n, g in enumerate(genes):
         info = (X * w[:, g:g + 1]).T @ X
         cols = torch.nonzero(info.diagonal() > 0).squeeze(1)
         inv = torch.linalg.inv(info[cols][:, cols])
-        d = inv.diagonal()
+        if cluster is None:
+            d = inv.diagonal()
+        else:
+            S = torch.zeros(int(cl.max()) + 1, len(cols), dtype=torch.float64, device=w.device)
+            S.index_add_(0, cl, X[:, cols] * r[:, g:g + 1])
+            d = (inv @ S.T @ S @ inv).diagonal()
         for c, v in zip(cols.tolist(), d.tolist()):
-            if c >= 2:
-                out[n, c - 2] = np.sqrt(v)
+            if c >= q:
+                out[n, c - q] = np.sqrt(v)
     return out
 
 
@@ -149,32 +244,66 @@ def main():
     parser.add_argument("--out", type=Path, default=None)
     parser.add_argument("--check_genes", type=int, default=20,
                         help="compare the closed form with brute-force inversion on this many genes")
+    parser.add_argument("--cluster_key", default=None,
+                        help="obs column to cluster by (e.g. spacer): cluster-robust SEs, written to "
+                             "<checkpoint>_wald_<key>.pt with p-values from t with (clusters - 1) df")
     parser.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
     args = parser.parse_args()
-    out = args.out or args.checkpoint.with_name(args.checkpoint.stem + "_wald.pt")
+    suffix = f"_wald_{args.cluster_key}.pt" if args.cluster_key else "_wald.pt"
+    out = args.out or args.checkpoint.with_name(args.checkpoint.stem + suffix)
 
     import anndata as ad
     ckpt = torch.load(args.checkpoint, map_location="cpu", weights_only=False)
     regulators = (PROJECT_ROOT / "data" / "tf_list.txt").read_text().split()
-    data = GRNData.from_anndata(ad.read_h5ad(args.adata), regulators).to(args.device)
+    size_factor = ckpt["config"].get("size_factor", "ratio")    # older checkpoints used median of ratios
+    adata = ad.read_h5ad(args.adata)
+    data = GRNData.from_anndata(adata, regulators, size_factor=size_factor).to(args.device)
+    cluster = None
+    if args.cluster_key:
+        assert len(adata) == data.n_cells, "cluster ids must align with the model's cells"
+        cluster = pd.factorize(adata.obs[args.cluster_key].astype(str))[0]
+    del adata
     assert data.gene_names == list(ckpt["gene_names"]) and data.regulator_names == list(ckpt["regulator_names"])
-    assert data.n_cells == ckpt["params"]["W"].shape[0], "checkpoint was fitted on different cells"
+    params = ckpt["params"]
+    assert data.n_cells == (len(params["cell_group"]) if "cell_group" in params else params["W"].shape[0]), \
+        "checkpoint was fitted on different cells"
     model = model_from_checkpoint(ckpt, args.device)
     cells = torch.as_tensor(ckpt["train_cells"], device=args.device)
 
-    effect, se = wald_tf_only(model, data, cells)
+    if cluster is None:
+        effect, se = wald_tf_only(model, data, cells)
+    else:
+        effect, se_model, se, n_cl = wald_tf_only(model, data, cells, cluster=cluster)
     if args.check_genes:
         rng = np.random.default_rng(0)
         genes = np.sort(rng.choice(data.n_genes, args.check_genes, replace=False))
-        brute = wald_tf_only_bruteforce(model, data, cells, genes)
+        brute = wald_tf_only_bruteforce(model, data, cells, genes, cluster=cluster)
+        mine = se[genes]
+        if cluster is not None:  # brute force is unscaled; drop TFs with < 2 clusters
+            keep_tf = n_cl > 1
+            brute, mine = brute[:, keep_tf], mine[:, keep_tf] / np.sqrt(n_cl[keep_tf] / (n_cl[keep_tf] - 1))
         fin = np.isfinite(brute)
-        assert (fin == np.isfinite(se[genes])).all(), "closed form and brute force disagree on which SEs exist"
-        rel = np.abs(se[genes][fin] / brute[fin] - 1).max()
-        print(f"closed form vs brute-force inverse on {len(genes)} genes: max relative difference {rel:.2e}")
+        assert (fin == np.isfinite(mine)).all(), "closed form and brute force disagree on which SEs exist"
+        rel = np.abs(mine[fin] / brute[fin] - 1).max()
+        print(f"closed form vs brute force on {len(genes)} genes: max relative difference {rel:.2e}")
         assert rel < 1e-6
 
-    z = effect / se
-    p = 2 * norm.sf(np.abs(z))
+    stat = effect / se
+    extra = {}
+    if cluster is None:
+        p = 2 * norm.sf(np.abs(stat))
+        z = stat
+    else:  # few clusters per TF: t reference with (clusters - 1) df, z = the normal quantile of the same p
+        df = np.maximum(n_cl - 1, 1)[None, :]
+        p = 2 * student_t.sf(np.abs(stat), df)
+        z = np.sign(stat) * norm.isf(np.maximum(p, 1e-300) / 2)
+        extra = {"t": stat.astype(np.float32), "se_model": se_model.astype(np.float32),
+                 "n_clusters": n_cl, "cluster_key": args.cluster_key}
+        ratio = se / se_model
+        fin = np.isfinite(ratio)
+        print(f"clusters per TF: median {np.median(n_cl):.0f}, min {n_cl.min()}; "
+              f"cluster-robust / model SE: median {np.median(ratio[fin]):.2f}, "
+              f"IQR [{np.percentile(ratio[fin], 25):.2f}, {np.percentile(ratio[fin], 75):.2f}]")
     p[~np.isfinite(se)] = np.nan
     padj = bh_by_column(p)
     n_sig = int(np.nansum(padj < 0.05))
@@ -183,7 +312,7 @@ def main():
         # float32 keeps the file small enough for Git; the effect is state_dict['W'] of the source checkpoint
         "se": se.astype(np.float32), "z": z.astype(np.float32), "padj": padj.astype(np.float32),
         "gene_names": ckpt["gene_names"], "regulator_names": ckpt["regulator_names"],
-        "source": str(args.checkpoint),
+        "source": str(args.checkpoint), **extra,
     }, out)
     print(f"wrote {out}")
 
