@@ -219,6 +219,27 @@ def heldout_nll(model, data, cells, steps=300, lr=0.01):
     return float(nll) / float(score.sum())
 
 
+def split_guides(pert, guide_labels, holdout, seed):
+    """Hold out whole guides: within each perturbation group (controls included), a
+    `holdout` share of its guides (at least one when the group has two or more), so
+    held-out colonies never share a guide with training colonies."""
+    rng = np.random.default_rng(seed)
+    pert = pert.cpu().numpy()
+    guide_labels = np.asarray(guide_labels)
+    test = []
+    for p in np.unique(pert):
+        idx = np.flatnonzero(pert == p)
+        guides = np.unique(guide_labels[idx])
+        if len(guides) < 2:
+            continue
+        n = max(1, int(np.floor(holdout * len(guides))))
+        held = rng.choice(guides, n, replace=False)
+        test.extend(idx[np.isin(guide_labels[idx], held)])
+    test = np.sort(np.array(test, dtype=int))
+    train = np.setdiff1d(np.arange(len(pert)), test)
+    return train, test
+
+
 def split_cells(pert, holdout, seed):
     """Stratified by perturbation: hold out `holdout` of each group's cells."""
     rng = np.random.default_rng(seed)
@@ -242,6 +263,11 @@ def main():
     parser.add_argument("--adata", type=Path, default=PROJECT_ROOT / "data" / "adata_filt.h5ad")
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--holdout", type=float, default=0.0)
+    parser.add_argument("--holdout_by", choices=["cell", "guide"], default="cell",
+                        help="hold out random colonies of each perturbation, or whole guides")
+    parser.add_argument("--holdout_guide_key", default="spacer", help="obs column naming each colony's guide")
+    parser.add_argument("--holdout_complement", action="store_true",
+                        help="fit on the held-out part instead (the other half of a split-half pair)")
     parser.add_argument("--no_batch_offset", action="store_true")
     parser.add_argument("--guide_key", default=None,
                         help="obs column naming each cell's guide (e.g. spacer): learn a knockdown strength "
@@ -272,6 +298,7 @@ def main():
     adata = ad.read_h5ad(args.adata)
     regulators = (PROJECT_ROOT / "data" / "tf_list.txt").read_text().split()
     data = GRNData.from_anndata(adata, regulators, size_factor=args.size_factor).to(args.device)
+    holdout_labels = adata.obs[args.holdout_guide_key].astype(str).to_numpy() if args.holdout_by == "guide" else None
     guide = guide_tf = guide_names = None
     if args.guide_key:
         guide, guide_tf, guide_names = guide_index(adata.obs[args.guide_key].astype(str).to_numpy(),
@@ -323,7 +350,12 @@ def main():
         print(f"TFs without knockdown cells (a fixed at 0): {no_cells}")
 
     if args.holdout > 0:
-        train, test = split_cells(data.pert, args.holdout, args.seed)
+        if args.holdout_by == "guide":
+            train, test = split_guides(data.pert, holdout_labels, args.holdout, args.seed)
+        else:
+            train, test = split_cells(data.pert, args.holdout, args.seed)
+        if args.holdout_complement:
+            train, test = test, train
     else:
         train, test = np.arange(data.n_cells), np.array([], dtype=int)
     guide_seen = None

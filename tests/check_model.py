@@ -17,6 +17,7 @@ from data import GRNData  # noqa: E402
 from dispersion import estimate_dispersion  # noqa: E402
 from model import GRN, nb_log_prob, project_simplex_rows  # noqa: E402
 from train import _Stage, fit, initial_loadings, sigma_sets_from_csv  # noqa: E402
+from shrinkage import adaptive_shrinkage  # noqa: E402
 from uncertainty import bh_by_column, wald_tf_only, wald_tf_only_bruteforce  # noqa: E402
 
 
@@ -155,6 +156,29 @@ def check_kappa_wald(data):
     print(f"ok  per-guide kappa: mean 1 per TF (sd {float(k.std()):.3f}); Wald closed form matches brute force")
 
 
+def check_shrinkage():
+    """Adaptive shrinkage recovers the null share and lowers the error on simulated sparse effects;
+    a column of pure noise is shrunk to ~0."""
+    rng = np.random.default_rng(0)
+    n = 4000
+    truth = np.where(rng.random((n, 2)) < 0.1, rng.normal(0, 1, (n, 2)), 0.0)
+    truth[:, 1] = 0.0
+    se = np.exp(rng.uniform(np.log(0.05), np.log(2.0), (n, 2)))
+    est = truth + se * rng.normal(size=(n, 2))
+    se[:5, 0] = np.inf                                       # untested entries
+    eb = adaptive_shrinkage(est, se)
+    pi0 = eb["pi"][:, 0]
+    assert abs(pi0[0] - 0.9) < 0.03 and pi0[1] > 0.99, pi0
+    fin = np.isfinite(se[:, 0])
+    mse_raw = np.mean((est[fin, 0] - truth[fin, 0]) ** 2)
+    mse_eb = np.mean((eb["post_mean"][fin, 0] - truth[fin, 0]) ** 2)
+    assert mse_eb < 0.2 * mse_raw, (mse_raw, mse_eb)
+    assert np.all(eb["post_mean"][:5, 0] == 0) and np.all(eb["lfdr"][:5, 0] == 1)
+    assert np.abs(eb["post_mean"][:, 1]).max() < 0.05
+    print(f"ok  adaptive shrinkage: null share {pi0[0]:.3f} (true 0.9), noise column {pi0[1]:.4f}; "
+          f"MSE {mse_raw:.3f} -> {mse_eb:.3f}")
+
+
 def check_wald(data, depth_slope=False):
     disp = estimate_dispersion(data.counts, data.log_s, data.strain, data.is_control)
     P_scale, P_tilde = initial_loadings(data, None, 1)
@@ -197,6 +221,7 @@ def check_wald(data, depth_slope=False):
 if __name__ == "__main__":
     check_nb()
     check_simplex()
+    check_shrinkage()
     data, sub = subset_data()
     check_data(data, sub)
     check_model(data)

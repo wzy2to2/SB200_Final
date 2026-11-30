@@ -242,3 +242,41 @@ def top_new_edges(weight_mat, allowed_mask, gt_edge_mat, gene_names, regulator_n
             "weight": W[genes, regs],
         }
     )
+
+def scale_per_regulator(weight_mat, allowed_mask):
+    """Divide each regulator's column by its L2 norm over the allowed genes.
+
+    Puts every TF on the same scale before TFs are merged into one ranking
+    (e.g. Wald z / ||z_j||), so TFs with very broad responses do not crowd
+    the top. The order of genes within a TF is unchanged.
+    """
+    weight_mat, allowed_mask, _ = _validated_inputs(
+        weight_mat, allowed_mask, np.zeros(np.shape(weight_mat))
+    )
+    weights = np.where(allowed_mask, np.nan_to_num(weight_mat), 0.0)
+    norms = np.linalg.norm(weights, axis=0, keepdims=True)
+    return np.divide(weights, norms, out=np.zeros_like(weights), where=norms > 0)
+
+
+def per_regulator_ap(weight_mat, allowed_mask, gt_edge_mat, regulator_names=None, min_known=1):
+    """Average precision within each regulator's column, ranking genes by absolute weight.
+
+    Returns a DataFrame indexed by regulator with the AP, the number of known
+    edges, and the prevalence (the AP of a random ranking), for regulators with
+    at least `min_known` known edges among the allowed genes.
+    """
+    weight_mat, allowed_mask, gt_edge_mat = _validated_inputs(weight_mat, allowed_mask, gt_edge_mat)
+    names = regulator_names if regulator_names is not None else range(weight_mat.shape[1])
+    rows = []
+    for j, name in enumerate(names):
+        genes = allowed_mask[:, j]
+        y = np.isfinite(gt_edge_mat[genes, j])
+        if y.sum() < min_known:
+            continue
+        rows.append({
+            "regulator": name,
+            "ap": average_precision_score(y, np.abs(np.nan_to_num(weight_mat[genes, j]))),
+            "n_known": int(y.sum()),
+            "prevalence": float(y.mean()),
+        })
+    return pd.DataFrame(rows).set_index("regulator")

@@ -1,7 +1,8 @@
 """Slide figures for the current model state. Run from the repo root:
     python docs/figures/make_figures.py
-Writes docs/figures/fig{1,2,3,4,6}_*.png (16:9; fig5 comes from make_schematic.py)
-and prints the numbers quoted in docs/figures/captions.md.
+Writes docs/figures/fig{1,2,3,4,6,7,8,9}_*.png (16:9; fig5 comes from make_schematic.py)
+and prints the numbers quoted in docs/figures/captions.md. fig7 needs
+results/holdout/heldout_gain_guide.csv from src/heldout.py and is skipped without it.
 """
 
 import sys
@@ -19,7 +20,7 @@ import matplotlib.pyplot as plt  # noqa: E402
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "src"))
 from data import GRNData  # noqa: E402
-from evaluate import auprc  # noqa: E402
+from evaluate import auprc, per_regulator_ap  # noqa: E402
 from regulondb import edge_matrix  # noqa: E402
 
 OUT = ROOT / "docs" / "figures"
@@ -73,6 +74,7 @@ def load():
         gt=gt, allowed=allowed, deseq=deseq,
         effect=aligned(tf["state_dict"]["W"].numpy(), tf),            # a_j G_jg, natural log, + = activation
         z=np.nan_to_num(aligned(wald["z"], wald), nan=0.0),
+        significant=(np.nan_to_num(aligned(wald["padj"], wald), nan=1.0) < 0.05) & allowed, regs=regs,
         W=sigma["params"]["W"].numpy(), sigma_names=sigma["sigma_names"],
         log_s=data.log_s.numpy(), strain=data.strain.numpy(), strain_names=data.strain_names,
         ctrl_mean=norm.mean(0), n_ctrl=int(ctrl.sum()),
@@ -190,11 +192,75 @@ def fig4_fecI_weight(d):
     return stats
 
 
+def fig7_heldout_gain(d, path=ROOT / "results" / "holdout" / "heldout_gain_guide.csv"):
+    if not path.exists():
+        print(f"fig7 skipped: {path} not found")
+        return {}
+    t = pd.read_csv(path).sort_values("gain_shrunk").reset_index(drop=True)
+    x = np.arange(len(t))
+    fig, ax = new_figure()
+    ax.axhline(0, color=MUTED, lw=1.2, ls="--", zorder=1)
+    ax.scatter(x, t["gain_raw"], s=14, color=ORANGE, lw=0, alpha=0.8, label="Raw effects", zorder=2)
+    ax.scatter(x, t["gain_shrunk"], s=14, color=BLUE, lw=0, label="Shrunk effects", zorder=3)
+    ax.set_yscale("symlog", linthresh=10)
+    ax.set(xlim=(-2, len(t) + 1), xlabel="TFs, ordered by gain with shrunk effects",
+           ylabel="Gain over no-effect model\n(nats per held-out colony)", title="Predicting knockdown colonies on new guides")
+    ax.set_xticks([])
+    ax.legend(loc="upper left", markerscale=1.6)
+    fig.savefig(OUT / "fig7_heldout_gain.png")
+    plt.close(fig)
+    return {"fig7 TFs": len(t), "fig7 better than null, raw": int((t["gain_raw"] > 0).sum()),
+            "fig7 better than null, shrunk": int((t["gain_shrunk"] > 0).sum()),
+            "fig7 median gain raw": round(float(t["gain_raw"].median()), 1),
+            "fig7 median gain shrunk": round(float(t["gain_shrunk"].median()), 1)}
+
+
+def fig8_edge_fate(d):
+    allowed, known = d["allowed"], np.isfinite(d["gt"]) & d["allowed"]
+    n_sig = d["significant"].sum(axis=0)
+    g, j = np.nonzero(known)
+    fate = np.where(n_sig[j] < 5, 0, np.where(d["ctrl_mean"][g] < 0.1, 1, np.where(d["significant"][g, j], 3, 2)))
+    labels = ["TF knockdown changes\nalmost nothing", "Target barely\nexpressed", "Missed (TF responds,\ntarget expressed)",
+              "Recovered\n(adjusted p < 0.05)"]
+    counts = np.bincount(fate, minlength=4)
+    fig, ax = new_figure()
+    y = np.arange(4)[::-1]
+    ax.barh(y, counts, color=[MUTED, FILL, ORANGE, BLUE], height=0.62)
+    for yi, c in zip(y, counts):
+        ax.text(c + 25, yi, f"{c:,}  ({c / counts.sum():.0%})", va="center", color=INK2, fontsize=13)
+    ax.set_yticks(y, labels)
+    ax.set(xlim=(0, counts.max() * 1.3), xlabel="RegulonDB edges", title=f"Where the {counts.sum():,} RegulonDB edges end up")
+    ax.grid(axis="y", visible=False)
+    fig.savefig(OUT / "fig8_edge_fate.png")
+    plt.close(fig)
+    return {f"fig8 {lab.replace(chr(10), ' ')}": int(c) for lab, c in zip(labels, counts)} | {
+        "fig8 TFs with < 5 significant targets": int((n_sig < 5).sum())}
+
+
+def fig9_per_tf_ap(d):
+    ours = per_regulator_ap(d["z"], d["allowed"], d["gt"], d["regs"], min_known=5)
+    theirs = per_regulator_ap(d["deseq"], d["allowed"], d["gt"], d["regs"], min_known=5)
+    responsive = d["significant"].sum(axis=0)[[d["regs"].index(r) for r in ours.index]] >= 5
+    fig, ax = new_figure()
+    lo = 2e-3
+    ax.plot([lo, 1], [lo, 1], color=MUTED, lw=1.2, ls="--", zorder=1)
+    for sel, color, label in [(~responsive, MUTED, "TF changes < 5 genes"), (responsive, BLUE, "TF changes ≥ 5 genes")]:
+        ax.scatter(ours.ap[sel].clip(lower=lo), theirs.ap[sel].clip(lower=lo), s=22, color=color, alpha=0.8, lw=0,
+                   label=label, zorder=2)
+    better = int((ours.ap > theirs.ap).sum())
+    ax.set(xscale="log", yscale="log", xlim=(lo, 1), ylim=(lo, 1), xlabel="Per-TF AP, TF-only Wald z",
+           ylabel="Per-TF AP, DESeq2", title="Recovering each TF’s known targets")
+    ax.legend(loc="upper left", title=f"Wald z higher for {better} of {len(ours)} TFs", title_fontsize=13, alignment="left")
+    fig.savefig(OUT / "fig9_per_tf_ap.png")
+    plt.close(fig)
+    return {"fig9 TFs": len(ours), "fig9 Wald z higher": better, "fig9 DESeq2 higher": int((ours.ap < theirs.ap).sum())}
+
+
 def main():
     d = load()
     stats = {"control cells": d["n_ctrl"]}
     for fn in (fig1_effects_vs_deseq2, fig2_edge_recovery, fig3_target_expression, fig4_fecI_weight,
-               fig6_cumulative_hits):
+               fig6_cumulative_hits, fig7_heldout_gain, fig8_edge_fate, fig9_per_tf_ap):
         stats.update(fn(d))
     for k, v in stats.items():
         print(f"{k}: {v}")

@@ -1,0 +1,286 @@
+<title>SB200 Presentation Draft</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,500;0,600;1,400&family=IBM+Plex+Serif:ital,wght@0,500;1,400&display=swap">
+<style>
+/* Layout: one reading column; a shared setup, Part A (data alone), a bridge of three questions, Part B (prior knowledge), and a joint takeaway. Each slide is a card: claim → evidence → limit. */
+:root {
+  --bg: #f7f8fa; --surface: #ffffff; --ink: #15191f; --ink-2: #4a5260; --muted: #7b8391; --rule: #dde1e7;
+  --accent: #1f5fbf; --accent-soft: #e6eefb;
+  --partb: #6a3fb5; --partb-soft: #efe8fa;
+  --keep: #1d7a4f; --keep-bg: #e3f3ea; --prom: #9a6200; --prom-bg: #fcf0d9; --dead: #a3342b; --dead-bg: #fbe7e5;
+  --font-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-math: "IBM Plex Serif", Georgia, serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #12151a; --surface: #1a1e25; --ink: #e8ebf0; --ink-2: #b3bac6; --muted: #8790a0; --rule: #2c323c;
+    --accent: #7fb0ff; --accent-soft: #1d2a40; --partb: #c3a4f5; --partb-soft: #2a2140;
+    --keep: #6fd3a2; --keep-bg: #16301f; --prom: #f0c060; --prom-bg: #33280f; --dead: #ff9b90; --dead-bg: #3a1c1a;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #12151a; --surface: #1a1e25; --ink: #e8ebf0; --ink-2: #b3bac6; --muted: #8790a0; --rule: #2c323c;
+  --accent: #7fb0ff; --accent-soft: #1d2a40; --partb: #c3a4f5; --partb-soft: #2a2140;
+  --keep: #6fd3a2; --keep-bg: #16301f; --prom: #f0c060; --prom-bg: #33280f; --dead: #ff9b90; --dead-bg: #3a1c1a;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 1rem; line-height: 1.6;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 2.5rem 4rem; }
+main { max-width: 50rem; margin: 0 auto; display: flex; flex-direction: column; gap: 2.2rem; }
+h1, h2, h3 { margin: 0; line-height: 1.25; text-wrap: balance; }
+h1 { font-size: 1.9rem; font-weight: 600; }
+h2 { font-size: 1.35rem; font-weight: 600; padding-bottom: 0.35rem; border-bottom: 1px solid var(--rule); }
+p, ul { margin: 0; max-width: 68ch; }
+ul { padding-left: 1.25rem; display: flex; flex-direction: column; gap: 0.35rem; }
+section { display: flex; flex-direction: column; gap: 1rem; min-width: 0; }
+.eyebrow { font-family: var(--font-mono); font-size: 0.8rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.part-label { font-family: var(--font-mono); font-size: 0.8rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--accent); }
+.part-b .part-label { color: var(--partb); }
+.meta { color: var(--muted); font-size: 0.85rem; }
+code { font-family: var(--font-mono); font-size: 0.86em; background: var(--accent-soft); padding: 0.05em 0.3em; border-radius: 3px; }
+.m { font-family: var(--font-math); font-style: italic; }
+.headline { background: var(--surface); border: 1px solid var(--rule); border-left: 4px solid var(--accent); border-radius: 6px; padding: 1.2rem 1.4rem; display: flex; flex-direction: column; gap: 0.6rem; }
+.headline p.claim { font-size: 1.15rem; line-height: 1.5; font-weight: 500; }
+.blank { display: inline-block; min-width: 6rem; border-bottom: 1.5px dashed var(--partb); color: var(--partb); font-family: var(--font-mono); font-size: 0.85em; padding: 0 0.2rem; }
+.slides { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 1rem; }
+.slide { background: var(--surface); border: 1px solid var(--rule); border-radius: 6px; padding: 1rem 1.2rem; display: flex; flex-direction: column; gap: 0.6rem; min-width: 0; }
+.slide-head { display: flex; gap: 0.75rem; align-items: baseline; }
+.num { font-family: var(--font-mono); font-weight: 500; color: var(--accent); background: var(--accent-soft); min-width: 2.3rem; height: 1.9rem; display: inline-grid; place-items: center; border-radius: 4px; flex: none; font-size: 0.9rem; }
+.part-b .num { color: var(--partb); background: var(--partb-soft); }
+.part-b .slide { border-style: dashed; border-color: var(--partb); }
+.slide h3 { font-size: 1.08rem; }
+.row { display: grid; grid-template-columns: 6.5rem 1fr; gap: 0.75rem; }
+.row > span:first-child { font-size: 0.74rem; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); padding-top: 0.2rem; }
+.row > div { min-width: 0; }
+.row.bound > span:first-child { color: var(--prom); }
+.row.prompt > span:first-child { color: var(--partb); }
+.row.result > span:first-child { color: var(--partb); }
+.row.result > div { border: 1.5px dashed var(--partb); border-radius: 4px; min-height: 2.2rem; padding: 0.3rem 0.6rem; color: var(--muted); font-size: 0.9rem; }
+.fig { font-family: var(--font-mono); font-size: 0.8rem; color: var(--ink-2); }
+.table-wrap { overflow-x: auto; border: 1px solid var(--rule); border-radius: 6px; }
+table { border-collapse: collapse; width: 100%; font-size: 0.9rem; }
+th, td { text-align: left; padding: 0.45rem 0.7rem; border-bottom: 1px solid var(--rule); vertical-align: top; }
+th { font-size: 0.78rem; color: var(--ink-2); background: var(--bg); white-space: nowrap; }
+tr:last-child td { border-bottom: none; }
+td.n { text-align: right; font-family: var(--font-mono); font-size: 0.84rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.chip { display: inline-block; font-size: 0.72rem; font-weight: 600; padding: 0.08rem 0.45rem; border-radius: 999px; white-space: nowrap; }
+.keep { color: var(--keep); background: var(--keep-bg); } .prom { color: var(--prom); background: var(--prom-bg); } .dead { color: var(--dead); background: var(--dead-bg); }
+.bridge { background: var(--surface); border: 1px solid var(--rule); border-radius: 6px; padding: 1rem 1.2rem; display: grid; gap: 0.7rem; }
+.bridge .q { display: grid; grid-template-columns: 2.3rem 1fr; gap: 0.75rem; align-items: start; }
+.terms { display: grid; grid-template-columns: 9.5rem 1fr; gap: 0.4rem 1rem; font-size: 0.92rem; }
+.terms dt { font-weight: 600; }
+.terms dd { margin: 0; color: var(--ink-2); }
+@media (max-width: 560px) { .terms { grid-template-columns: 1fr; } .terms dd { margin-bottom: 0.4rem; } }
+.bridge .q b { font-family: var(--font-mono); color: var(--partb); background: var(--partb-soft); border-radius: 4px; text-align: center; padding: 0.15rem 0; }
+@media (max-width: 560px) { .row { grid-template-columns: 1fr; gap: 0.2rem; } }
+</style>
+
+<main>
+<header style="display:flex;flex-direction:column;gap:0.5rem">
+  <span class="eyebrow">Working draft · joint final presentation · updated 29 Nov 2026</span>
+  <h1>What can a CRISPRi knockdown screen reveal about transcriptional regulation in E. coli?</h1>
+  <p class="meta">Two complementary approaches: a model learned from the data alone (Part A, Zhilei) and a model guided by prior knowledge (Part B, Yutong). Part B slides contain prompts and empty result boxes (dashed purple).</p>
+</header>
+
+<section class="headline" aria-label="Central takeaway">
+  <span class="eyebrow">Central takeaway (draft)</span>
+  <p class="claim">A model learned only from the screen recovers known regulation, provided that the uncertainty of each estimated effect is taken into account. The regulation it cannot recover is explained by biology rather than by the method: many TFs are inactive under the screen’s growth condition, and some knockdowns trigger broad indirect responses. Prior knowledge <span class="blank">[Part B: what it adds, and where it fails]</span>.</p>
+</section>
+
+<section aria-label="Terms">
+  <h2>Terms used</h2>
+  <dl class="terms">
+    <dt>Edge</dt><dd>A regulatory relationship from a TF to a gene. Known edges are the 3,621 RegulonDB edges with confirmed or strong evidence.</dd>
+    <dt>Effect</dt><dd>The estimated log fold change of a gene when a TF is knocked down, relative to control colonies.</dd>
+    <dt>Wald z</dt><dd>An effect divided by its standard error. A large |z| means the effect is large relative to its uncertainty.</dd>
+    <dt>Shrinkage</dt><dd>Empirical Bayes estimation that pulls each effect toward zero in proportion to its uncertainty, with the amount learned separately for each TF.</dd>
+    <dt>AUPRC</dt><dd>Area under the precision–recall curve when all 731,910 TF–gene pairs are ranked against the known edges. A random ranking scores 0.005.</dd>
+    <dt>Per-TF AP</dt><dd>The same measure computed within one TF’s genes. It does not depend on how different TFs are ranked against each other.</dd>
+    <dt>Held-out gain</dt><dd>For colonies not used in fitting, the log-likelihood of their counts under a model minus that under a model without TF effects, in nats per colony (natural-log units). Positive values mean better prediction.</dd>
+    <dt>Responsive TF</dt><dd>A TF whose knockdown significantly changes at least five genes (adjusted p &lt; 0.05).</dd>
+  </dl>
+</section>
+
+<section aria-label="Shared setup">
+  <h2>Shared setup</h2>
+  <ol class="slides">
+    <li class="slide">
+      <div class="slide-head"><span class="num">S1</span><h3>Data and questions</h3></div>
+      <div class="row"><span>Content</span><div>The screen contains 10,209 colonies from two E. coli strains. Each colony carries one guide RNA that represses one of 186 transcription factors (about 48 colonies and 5 guides per TF), and 782 colonies carry non-targeting control guides. Expression was measured for 3,936 genes. We ask two complementary questions: (A) can a model learned from these data alone recover biologically meaningful regulation, and (B) can a model built from existing knowledge explain the data, and where does that knowledge fail?</div></div>
+      <div class="row"><span>Figure</span><div class="fig">schematic of the screen; the two questions side by side</div></div>
+    </li>
+    <li class="slide">
+      <div class="slide-head"><span class="num">S2</span><h3>Both approaches share one model and differ in how it is constrained</h3></div>
+      <div class="row"><span>Content</span><div>Both parts model raw read counts with a negative binomial distribution whose mean satisfies log μ<sub>ig</sub> = log s<sub>i</sub> + c<sub>g</sub> + β<sub>strain,g</sub> − <span class="m">A<sub>i,t</sub> G<sub>t,g</sub></span>. Here s<sub>i</sub> corrects for sequencing depth, c<sub>g</sub> is the gene’s baseline, β is the strain difference, and the last term is the effect of losing TF t. In Part A, A is fixed by the experimental design (a TF is inactive only in its own knockdown colonies), so each row of G is that TF’s measured knockdown response. In Part B, G is constrained by RegulonDB and A is estimated as a condition-specific activity.</div></div>
+      <div class="row"><span>Evaluation</span><div>Part A is evaluated against RegulonDB, which it never uses. Part B uses RegulonDB as input and is therefore evaluated on held-out expression and on the gaps it identifies. The two parts are compared only where both are evaluated identically: the held-out expression test (A4, B2) and Part A re-evaluated on Part B’s held-out edges.</div></div>
+      <div class="row"><span>Figure</span><div class="fig">fig5_activity_schematic (left panel: Part A; middle panel: Part B)</div></div>
+    </li>
+  </ol>
+</section>
+
+<section aria-label="Part A">
+  <span class="part-label">Part A · Zhilei · learned from the data alone</span>
+  <h2>Can a data-driven model recover biologically meaningful regulation?</h2>
+  <ol class="slides">
+    <li class="slide">
+      <div class="slide-head"><span class="num">A1</span><h3>Raw effect estimates are neither interpretable nor predictive</h3></div>
+      <div class="row"><span>Finding</span><div>Ranking TF–gene pairs by the size of their estimated effects recovers known edges only slightly better than chance (AUPRC 0.0095, against 0.005 for a random ranking). The same estimates predict held-out colonies worse than a model without TF effects for 147 of 186 TFs.</div></div>
+      <div class="row"><span>Reason</span><div>Each TF has 3,936 effects estimated from about 39 training colonies. For weakly expressed genes, a few reads produce large but unreliable fold changes: the 5,000 largest effects fall on genes with a median of 0.016 reads per control colony. In prediction, each spurious effect costs about 0.013 nats per held-out colony, and summed over the roughly 3,900 unaffected genes this amounts to about 40 nats per colony.</div></div>
+      <div class="row"><span>Figure</span><div class="fig">fig3_target_expression; fig7 (orange points)</div></div>
+    </li>
+    <li class="slide">
+      <div class="slide-head"><span class="num">A2</span><h3>Accounting for uncertainty makes the model both interpretable and predictive</h3></div>
+      <div class="row"><span>Finding</span><div>One principle, applied in two ways. For ranking, each effect is divided by its standard error (Wald z). For prediction, each effect is shrunk toward zero in proportion to its uncertainty.</div></div>
+      <div class="row"><span>Evidence</span><div>
+        <div class="table-wrap"><table>
+          <thead><tr><th></th><th>Raw effects</th><th>With uncertainty</th><th>DESeq2</th></tr></thead>
+          <tbody>
+            <tr><td>AUPRC, all TF–gene pairs</td><td class="n">0.0095</td><td class="n">0.059 (Wald z)</td><td class="n">0.047</td></tr>
+            <tr><td>Known edges among the top 500 pairs</td><td class="n">13</td><td class="n">181</td><td class="n">168</td></tr>
+            <tr><td>TFs with higher per-TF AP than the other method</td><td class="n">—</td><td class="n">89 of 110</td><td class="n">19 of 110</td></tr>
+            <tr><td>TFs predicted better than without TF effects</td><td class="n">39 of 186</td><td class="n">109 of 186 (shrunk)</td><td class="n">—</td></tr>
+          </tbody>
+        </table></div>
+      </div></div>
+      <div class="row bound"><span>Limitation</span><div>Shrinkage improves prediction but not ranking (AUPRC 0.067). The held-out colonies in this table share guides with the training colonies; A4 tests guides not used for fitting.</div></div>
+      <div class="row"><span>Figure</span><div class="fig">fig2_edge_recovery; fig6_cumulative_hits; fig9_per_tf_ap</div></div>
+    </li>
+    <li class="slide">
+      <div class="slide-head"><span class="num">A3</span><h3>Comparing TFs on a common scale improves the combined ranking</h3></div>
+      <div class="row"><span>Finding</span><div>Within a single TF, ranking by Wald z works well. When all TFs are ranked together, however, the few TFs whose knockdown changes hundreds of genes occupy the top of the list. Dividing each TF’s z-scores by their overall magnitude (z / ‖z<sub>j</sub>‖) removes this imbalance without tuning: AUPRC rises from 0.059 to 0.075, and the number of known edges among the top 500 pairs from 181 to 238.</div></div>
+      <div class="row"><span>Evidence</span><div>Independent support without RegulonDB: models fitted to disjoint halves of the guides share 68% of their 500 top-ranked pairs after normalization, compared with 59% without it.</div></div>
+      <div class="row bound"><span>Limitation</span><div>This normalization was selected among four candidates using RegulonDB, so it must be confirmed on Part B’s held-out edges. It improves the top of the list at some cost further down: known edges among the top 5,000 pairs fall from 580 to 528, and agreement between guide halves on the top 5,000 falls from 39% to 23%.</div></div>
+    </li>
+    <li class="slide">
+      <div class="slide-head"><span class="num">A4</span><h3>Estimated effects generalize to guides not used for fitting</h3></div>
+      <div class="row"><span>Finding</span><div id="a4-claim">The conclusions of A2 hold for colonies whose guides were never used in fitting. With one guide per TF and 20% of control guides held out (2,053 colonies), shrunk effects predict better than a model without TF effects for 102 of 185 TFs, whereas raw effects do so for 32. Models fitted to two disjoint halves of the guides also agree on their strongest findings.</div></div>
+      <div class="row"><span>Evidence</span><div id="a4-evidence">
+        <div class="table-wrap"><table>
+          <thead><tr><th>Held-out guides</th><th>Raw effects</th><th>Shrunk effects</th><th>No TF effects</th></tr></thead>
+          <tbody>
+            <tr><td>Negative log-likelihood per count</td><td class="n">1.4548</td><td class="n">1.4383</td><td class="n">1.4453</td></tr>
+            <tr><td>Median held-out gain per colony</td><td class="n">−41 nats</td><td class="n">+1.1 nats</td><td class="n">0</td></tr>
+            <tr><td>TFs predicted better than without TF effects</td><td class="n">32 of 185</td><td class="n">102 of 185</td><td class="n">—</td></tr>
+          </tbody>
+        </table></div>
+        <div class="table-wrap" style="margin-top:0.6rem"><table>
+          <thead><tr><th>Agreement between guide halves</th><th>Raw |log FC|</th><th>Wald z</th><th>Chance</th></tr></thead>
+          <tbody>
+            <tr><td>Shared among each responsive TF’s top 50 genes</td><td class="n">6%</td><td class="n">16%</td><td class="n">1.3%</td></tr>
+            <tr><td>Top-50 genes significant in the other half (|z| &gt; 2, same sign)</td><td class="n">0%</td><td class="n">20%</td><td class="n">—</td></tr>
+            <tr><td>Shared among the 500 top-ranked pairs overall</td><td class="n">—</td><td class="n">59%</td><td class="n">&lt; 0.1%</td></tr>
+          </tbody>
+        </table></div>
+      </div></div>
+      <div class="row bound"><span>Limitation</span><div>For 83 TFs the shrunk model remains slightly worse than no TF effects on new guides, mostly by less than 10 nats per colony, consistent with differences in knockdown strength between guides (A6). Each half contains only about 24 colonies per TF, so agreement within a TF is modest; agreement is strongest at the top of the combined ranking.</div></div>
+      <div class="row"><span>Figure</span><div class="fig">fig7_heldout_gain</div></div>
+    </li>
+    <li class="slide">
+      <div class="slide-head"><span class="num">A5</span><h3>Limitation 1: many TFs are inactive under the screen’s condition</h3></div>
+      <div class="row"><span>Finding</span><div>Knockdown of 103 of the 186 TFs changes fewer than five genes. These TFs account for 41% of the known edges, which no analysis of this screen can recover. Several are efficiently knocked down but are probably inactive in this growth condition, for example FNR (an anaerobic regulator; 141 known edges, mRNA reduced about 5-fold, 2 responding genes) and NarL (a nitrate-response regulator; 62 known edges, no responding genes). Nac (509 known edges) is barely expressed.</div></div>
+      <div class="row"><span>Evidence</span><div>Shrinkage reaches the same conclusion without RegulonDB: it estimates that 0.2% of genes respond to these TFs, compared with 10.6% for responsive TFs. Restricted to responsive TFs, AUPRC is 0.091 for Wald z and 0.118 after normalization.</div></div>
+      <div class="row"><span>Figure</span><div class="fig">fig8_edge_fate</div></div>
+    </li>
+    <li class="slide">
+      <div class="slide-head"><span class="num">A6</span><h3>Limitations 2 and 3: indirect responses and overconfident significance</h3></div>
+      <div class="row"><span>Finding</span><div>Knockdown of a few TFs changes hundreds of genes: RacR (1,216 genes, of which 5 are known targets), IscR (1,100) and PdhR (684). The responses shared across these knockdowns correspond to known stress programs, including the SOS and prophage response (14-fold enrichment of LexA targets) and colanic-acid capsule synthesis (20-fold enrichment). From expression data alone, direct targets cannot be distinguished from such secondary responses.</div></div>
+      <div class="row"><span>Finding</span><div>Guides targeting the same TF also differ in knockdown strength. For strong effects, the variation between guides is about 1.4 times the model’s standard error, so adjusted p-values for these effects are too optimistic. We therefore report rankings rather than significance calls.</div></div>
+      <div class="row bound"><span>Limitation</span><div>Removing the shared stress programs raises AUPRC to 0.072, but the broad responders themselves help define these programs, so part of this gain is circular.</div></div>
+    </li>
+  </ol>
+</section>
+
+<section aria-label="Bridge">
+  <h2>From Part A to Part B: three open questions</h2>
+  <div class="bridge">
+    <p>Each limitation of Part A motivates a question for Part B. These form a single transition slide.</p>
+    <div class="q"><b>Q1</b><div><strong>Which TFs are active in this condition?</strong> Part A identifies 103 unresponsive TFs but cannot distinguish an inactive TF from an ineffective knockdown or an incorrect annotation.</div></div>
+    <div class="q"><b>Q2</b><div><strong>Which effects of a broad responder are direct?</strong> Part A cannot separate the targets of RacR, IscR or CRP from the stress responses that their knockdown induces.</div></div>
+    <div class="q"><b>Q3</b><div><strong>Can knowledge predict responses that were not measured?</strong> A data-driven model cannot predict the knockdown of a TF it has not observed; it predicts no change.</div></div>
+  </div>
+</section>
+
+<section class="part-b" aria-label="Part B">
+  <span class="part-label">Part B · Yutong · guided by prior knowledge</span>
+  <h2>Can prior knowledge explain the data, and where does it fail?</h2>
+  <ol class="slides">
+    <li class="slide">
+      <div class="slide-head"><span class="num">B1</span><h3>The prior-guided model</h3></div>
+      <div class="row prompt"><span>Prompt</span><div>Describe how the model in S2 is modified: which RegulonDB edges constrain G (the training portion of your split), how A is estimated as an activity, and which parameters remain free. State how the split was chosen, because Part A will be re-evaluated on the held-out edges.</div></div>
+      <div class="row result"><span>Result</span><div>model, split, number of parameters</div></div>
+    </li>
+    <li class="slide">
+      <div class="slide-head"><span class="num">B2</span><h3>How well does knowledge explain the data?</h3></div>
+      <div class="row prompt"><span>Prompt</span><div>Evaluate on the shared held-out test (<code>src/heldout.py</code>), which reports the held-out gain for colonies whose guides were not used in fitting. The Part A reference on the same colonies is the shrunk data-driven model (A4). To separate the contribution of knowledge from that of regularization, compare the model with and without the prior, keeping a generic shrinkage or sparsity penalty in the version without the prior.</div></div>
+      <div class="row result"><span>Result</span><div>held-out gain: with prior · without prior · Part A reference</div></div>
+    </li>
+    <li class="slide">
+      <div class="slide-head"><span class="num">B3</span><h3>Predicting knockdowns that were not observed (Q3)</h3></div>
+      <div class="row prompt"><span>Prompt</span><div>Hold out entire TFs and predict their knockdown colonies from their RegulonDB targets. A data-driven model predicts no change for an unseen TF (gain 0), so any positive gain measures what knowledge contributes. Report which TFs are predicted well and which poorly; the latter inform B5.</div></div>
+      <div class="row result"><span>Result</span><div>gain on held-out TFs; best and worst predicted TFs</div></div>
+    </li>
+    <li class="slide">
+      <div class="slide-head"><span class="num">B4</span><h3>Which TFs are active in this condition? (Q1)</h3></div>
+      <div class="row prompt"><span>Prompt</span><div>Compare the estimated activities with Part A’s classification of responsive TFs (A5). Do FNR, NarL and Nac have activity near zero? A two-by-two table (activity near zero versus fewer than five responding genes) shows where the approaches agree; the disagreements, such as weak knockdowns, are the informative cases.</div></div>
+      <div class="row result"><span>Result</span><div>activity versus responsiveness table; named TFs</div></div>
+    </li>
+    <li class="slide">
+      <div class="slide-head"><span class="num">B5</span><h3>Where does current knowledge fall short?</h3></div>
+      <div class="row prompt"><span>Prompt</span><div>Combine the prior-guided model with Part A’s ranking to classify edges: RegulonDB edges supported by the data; RegulonDB edges without a detectable effect (inactive in this condition, or incorrect); and strong effects absent from RegulonDB (candidate new edges, or indirect effects). Report counts and two or three examples. Part A can provide its ranked pairs and shrunk effects.</div></div>
+      <div class="row result"><span>Result</span><div>counts per category; examples</div></div>
+    </li>
+    <li class="slide">
+      <div class="slide-head"><span class="num">B6</span><h3>Which effects are direct? (Q2)</h3></div>
+      <div class="row prompt"><span>Prompt</span><div>For RacR, IscR and CRP, report the fraction of each knockdown response that the prior explains as direct regulation, and compare the remainder with the stress programs identified in Part A (A6).</div></div>
+      <div class="row result"><span>Result</span><div>fraction explained as direct, per broad responder</div></div>
+    </li>
+  </ol>
+</section>
+
+<section aria-label="Joint takeaway">
+  <h2>Joint takeaway</h2>
+  <ol class="slides">
+    <li class="slide">
+      <div class="slide-head"><span class="num">T</span><h3>Data and knowledge, each where it is strong</h3></div>
+      <div class="row"><span>Part A</span><div>Accounting for uncertainty makes a data-driven model both predictive and interpretable. It recovers known targets better than DESeq2 for most TFs, and its failures reflect inactive TFs and indirect responses.</div></div>
+      <div class="row result"><span>Part B</span><div>what knowledge adds (B2, B3), and what the data reveal about the knowledge (B4–B6)</div></div>
+      <div class="row result"><span>Together</span><div>one sentence for the audience to remember</div></div>
+    </li>
+  </ol>
+</section>
+
+<section>
+  <h2>Backup (Part A): approaches tested and not pursued</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Approach</th><th>Outcome</th></tr></thead>
+    <tbody>
+      <tr><td>Sigma-factor programs with a separate mixture per colony</td><td>Lower AUPRC (0.008). The weight of the FecI program acted as a second depth correction (r = −0.95 with the size factor).</td></tr>
+      <tr><td>Shared sigma-factor programs as a fixed offset</td><td>Absorbed TF-specific responses; MraZ lost all of its known targets.</td></tr>
+      <tr><td>Guide-clustered standard errors; per-guide knockdown strength</td><td>Confirmed variation between guides but lowered AUPRC (0.024 and 0.052).</td></tr>
+      <tr><td>Gene-specific depth slope; total-count size factors</td><td>Better fit to the data with an unchanged ranking (AUPRC 0.057 with total counts).</td></tr>
+    </tbody>
+  </table></div>
+  <p class="meta">The complete record of variants and results is in <code>docs/status_report.html</code>.</p>
+</section>
+
+<section>
+  <h2>Open items</h2>
+  <div class="table-wrap"><table>
+    <thead><tr><th>Item</th><th>Slide</th><th>Status</th></tr></thead>
+    <tbody>
+      <tr><td>Held-out guide test with shrunk effects</td><td>A4; reference for B2</td><td><span class="chip keep">done</span></td></tr>
+      <tr><td>Split-half reproducibility across guides</td><td>A3, A4</td><td><span class="chip keep">done</span></td></tr>
+      <tr><td>Figure 7 (held-out gain per TF)</td><td>A1, A4</td><td><span class="chip keep">done</span></td></tr>
+      <tr><td>Figures 8 and 9 (fate of known edges; per-TF AP against DESeq2)</td><td>A2, A5</td><td><span class="chip keep">done</span></td></tr>
+      <tr><td>Re-evaluate Part A on Part B’s RegulonDB split</td><td>A3, S2</td><td><span class="chip prom">awaits Part B</span></td></tr>
+      <tr><td>Leave-one-out shared programs</td><td>A6, if time allows</td><td><span class="chip dead">deferred</span></td></tr>
+    </tbody>
+  </table></div>
+</section>
+</main>
