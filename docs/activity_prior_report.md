@@ -126,6 +126,23 @@ How to read this table:
 - **Convergence.** None of these fits converged within 10,000 steps; at λ = 100 the learning rate had been halved only twice. Training them longer, or warm-starting from the scalar fit, could close part of the gap to 0.0140.
 - **Conditional Wald.** It needed the activity columns mean-centred (now the default). Without centring, a nearly constant A makes the information matrix numerically singular and every score comes out NaN.
 
+### Final fits in `results/` (refitted with `src/`, total size factors)
+
+Each activity option was refitted once with `src/`, using the setting chosen on validation edges in the experiments. The prior uses `--g_prior split`, so test edges stay unseen. The command is `bash results/logs/run_20261201.sh`, with logs in `results/logs/`. Metrics are in `results/edge_metrics_total.csv`. Each fit took 3–5 minutes on one L40S, plus a few minutes for the Wald step.
+
+| File | Activity | G prior | Holdout AUPRC, \|z\| | Hits, top 1k | Full AUPRC, \|z\| | Experiment value (holdout) |
+|---|---|---|---|---|---|---|
+| `grn_tf_on_global_total_rank3.pt` (existing reference) | scalar + global program | none | **0.0190** | 60 | 0.0721 | — |
+| `grn_tf_only_total.pt` (existing reference) | scalar | none | 0.0140 | 46 | 0.0567 | — |
+| `grn_tf_only_total_gprior.pt` | scalar | split, m = 0, f = 0.01 | 0.0141 | 46 | 0.0501* | 0.0141 |
+| `grn_baseline_ap100_total.pt` | a + δ, λ = 100 | none | 0.0123 | 41 | 0.0474 | 0.0122 |
+| `grn_kd_zero_total_gprior.pt` | kd_zero | split, m = 0, f = 1e-4 | 0.0011 | 5 | 0.0051* | 0.0011 |
+| `grn_free_total_gprior.pt` | free | split, m = 0, f = 0.01 | 0.0010 | 2 | 0.0039* | 0.0010 |
+
+\* These fits saw the 2,025 prior edges, which are part of the full reference.
+
+The `src/` refits reproduce the experiment numbers to within 0.0001, even though the two code paths use slightly different optimizer settings (see "Differences from the experiment code"). Ranked by |W| instead, a + δ reaches 0.0056 on held-out edges (56 hits in the top 5k), against 0.0022 for scalar TF-only. So among the |W| rankings it is the best, but it is still far behind any |z| ranking.
+
 ## Conclusions
 
 1. **Keep scalar activity with Wald |z| as the main model.** The global-program offset is the only change that has improved held-out edges: 0.0190 compared with 0.0140, with the same total size factors.
@@ -201,11 +218,13 @@ This takes a few minutes on a 200-cell subset and checks that:
 - `prior_edges`, `validation_edges`, `test_edges`: the edge sets as genes × TFs, when a prior is used.
 - `config`: the full set of options.
 
-### Choosing the prior on withheld edges
+### Choosing the prior on withheld edges (experiments only)
 
-    python src/holdout_prior.py --run_dir results/holdout_prior/scalar_total --gpus 0 1 \
+The hyperparameter search is an experiment script, not part of `src/`. Its outputs go under `experiments/`, while `results/` holds only the final fits.
+
+    python experiments/g_prior_search/holdout_prior.py --run_dir experiments/g_prior_search/runs/scalar_total --gpus 0 1 \
         -- --model tf_only --size_factor total --steps2 20000
-    python src/holdout_prior.py --run_dir results/holdout_prior/baseline_ap100_total --gpus 0 1 --refit_all \
+    python experiments/g_prior_search/holdout_prior.py --run_dir experiments/g_prior_search/runs/baseline_ap100_total --gpus 0 1 --refit_all \
         -- --model tf_only --size_factor total --activity baseline --activity_penalty 100 --steps2 10000
 
 What the script does:
@@ -221,7 +240,7 @@ It writes into `run_dir`:
 
 ### Scoring
 
-    python src/evaluate_edges.py results/grn_tf_only_total.pt results/grn_baseline_ap100.pt \
+    python src/evaluate_edges.py results/grn_tf_only_total.pt results/grn_baseline_ap100_total.pt \
         --out results/edge_metrics.csv
 
 The script scores each checkpoint in the full, holdout and validation scopes. It uses |W| and |G|, plus |z| when `<checkpoint>_wald.pt` exists, at top-k 1,000 and 5,000 (`--top_k`). It also reads the earlier experiment checkpoints and reproduces the numbers in this report, for example 0.0140 / 0.0567 for TF-only with total size factors and 0.0155 / 0.0518 for scalar + G prior.

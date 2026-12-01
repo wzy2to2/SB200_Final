@@ -18,8 +18,7 @@ designs and the signed G prior are summarized, with run commands, in
   TF-only model and conditional Wald for cell-level activity (`uncertainty.py`),
   a robust low-rank response shared across knockdowns (`global_program.py`),
   RegulonDB (`regulondb.py`), the signed G prior and held-out edge split
-  (`g_prior.py`), the G-prior hyperparameter search on withheld edges
-  (`holdout_prior.py`), operon proxy (`operons.py`), evaluation metrics
+  (`g_prior.py`), operon proxy (`operons.py`), evaluation metrics
   (`evaluate.py`) and full / held-out edge scoring (`evaluate_edges.py`).
 - `data/`: prepared TF-gene, sigma factor-gene networks, TF list, E. coli gene
   coordinates, and local AnnData datasets. The large `.h5ad` files are excluded from Git.
@@ -104,16 +103,16 @@ Cell-level TF activity and the signed G prior (all off by default; see
 # --activity scalar (default) | free | kd_zero | baseline (A = a + delta, with --activity_penalty)
 # --g_prior none (default) | all | split (prior on the prior part of the per-TF edge split)
 python src/train.py --model tf_only --size_factor total --activity baseline --activity_penalty 100 \
-    --out results/grn_baseline_ap100.pt --steps2 10000
-python src/uncertainty.py results/grn_baseline_ap100.pt      # conditional Wald for cell-level activity
-
-# choose margin / prior_fraction on validation edges, report held-out test edges
-python src/holdout_prior.py --run_dir results/holdout_prior/scalar_total --gpus 0 1 \
-    -- --model tf_only --size_factor total --steps2 20000
+    --out results/grn_baseline_ap100_total.pt --steps2 10000 --patience 200
+python src/uncertainty.py results/grn_baseline_ap100_total.pt   # conditional Wald for cell-level activity
 
 # AUPRC, top-k precision / recall / hits / sign accuracy on the full and held-out reference
-python src/evaluate_edges.py results/grn_tf_only_total.pt results/grn_baseline_ap100.pt --out results/edge_metrics.csv
+python src/evaluate_edges.py results/grn_tf_only_total.pt results/grn_baseline_ap100_total.pt --out results/edge_metrics.csv
 ```
+
+`bash results/logs/run_20261201.sh` refits the four final activity / G-prior models in `results/`
+with the settings chosen in `experiments/`. The G-prior hyperparameter search itself lives in
+`experiments/g_prior_search/holdout_prior.py`.
 
 Other options: `--depth_slope` (gene-specific depth slope), `--guide_key spacer`
 (per-guide knockdown strength), `--model shared` with `--w_level perturbation`

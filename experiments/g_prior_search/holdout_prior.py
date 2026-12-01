@@ -9,9 +9,9 @@ that fit on the held-out test edges and on the full reference. prior_fraction 0 
 same model without a prior. Arguments after "--" go to train.py unchanged.
 
 Run from the repo root, e.g.
-    python src/holdout_prior.py --run_dir results/holdout_prior/scalar_total --gpus 0 1 \
+    python experiments/g_prior_search/holdout_prior.py --run_dir experiments/g_prior_search/runs/scalar_total --gpus 0 1 \
         -- --model tf_only --size_factor total --steps2 20000
-    python src/holdout_prior.py --run_dir results/holdout_prior/baseline_ap1_total --gpus 0 1 \
+    python experiments/g_prior_search/holdout_prior.py --run_dir experiments/g_prior_search/runs/baseline_ap1_total --gpus 0 1 \
         -- --model tf_only --size_factor total --activity baseline --activity_penalty 1 --steps2 10000
 
 Writes in run_dir: one checkpoint, Wald file and log per grid point (finished points are
@@ -32,10 +32,10 @@ from pathlib import Path
 
 import pandas as pd
 
-from evaluate_edges import evaluate_checkpoint
-
-SRC = Path(__file__).resolve().parent
-PROJECT_ROOT = SRC.parent
+PROJECT_ROOT = Path(__file__).resolve().parents[2]
+SRC = PROJECT_ROOT / "src"
+sys.path.insert(0, str(SRC))
+from evaluate_edges import evaluate_checkpoint  # noqa: E402
 MARGINS = (0.0, 0.005, 0.02, 0.05)
 FRACTIONS = (1e-6, 1e-4, 1e-2)
 RESERVED = ("--g_prior", "--margin", "--prior_fraction", "--split_seed", "--out")
