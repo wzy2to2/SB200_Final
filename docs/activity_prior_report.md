@@ -141,7 +141,7 @@ How to read this table:
 
 ## How to run
 
-All commands run from the repository root, in the environment described in the README. A GPU is assumed.
+All commands run from the repository root, in the environment described in the README. A GPU is assumed. New fits use total-count size factors (`--size_factor total`); the ratio results above are kept only for comparison, and new ratio fits are not planned.
 
 ### Checks
 
@@ -159,8 +159,8 @@ This takes a few minutes on a 200-cell subset and checks that:
     python src/train.py --model tf_only --size_factor total --out results/grn_tf_only_total.pt --steps2 20000
 
     # scalar + G prior on the split's prior edges
-    python src/train.py --model tf_only --g_prior split --margin 0 --prior_fraction 0.01 \
-        --out results/grn_scalar_prior.pt --steps2 20000
+    python src/train.py --model tf_only --size_factor total --g_prior split --margin 0 --prior_fraction 0.01 \
+        --out results/grn_scalar_prior_total.pt --steps2 20000
 
     # cell-level activity, with or without the prior
     python src/train.py --model tf_only --size_factor total --activity kd_zero --g_prior split \
@@ -203,9 +203,9 @@ This takes a few minutes on a 200-cell subset and checks that:
 
 ### Choosing the prior on withheld edges
 
-    python src/holdout_prior.py --run_dir results/holdout_prior/scalar_ratio --gpus 0 1 \
-        -- --model tf_only --steps2 20000
-    python src/holdout_prior.py --run_dir results/holdout_prior/baseline_ap100 --gpus 0 1 --refit_all \
+    python src/holdout_prior.py --run_dir results/holdout_prior/scalar_total --gpus 0 1 \
+        -- --model tf_only --size_factor total --steps2 20000
+    python src/holdout_prior.py --run_dir results/holdout_prior/baseline_ap100_total --gpus 0 1 --refit_all \
         -- --model tf_only --size_factor total --activity baseline --activity_penalty 100 --steps2 10000
 
 What the script does:

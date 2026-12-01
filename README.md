@@ -108,8 +108,8 @@ python src/train.py --model tf_only --size_factor total --activity baseline --ac
 python src/uncertainty.py results/grn_baseline_ap100.pt      # conditional Wald for cell-level activity
 
 # choose margin / prior_fraction on validation edges, report held-out test edges
-python src/holdout_prior.py --run_dir results/holdout_prior/scalar_ratio --gpus 0 1 \
-    -- --model tf_only --steps2 20000
+python src/holdout_prior.py --run_dir results/holdout_prior/scalar_total --gpus 0 1 \
+    -- --model tf_only --size_factor total --steps2 20000
 
 # AUPRC, top-k precision / recall / hits / sign accuracy on the full and held-out reference
 python src/evaluate_edges.py results/grn_tf_only_total.pt results/grn_baseline_ap100.pt --out results/edge_metrics.csv

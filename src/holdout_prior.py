@@ -11,7 +11,7 @@ same model without a prior. Arguments after "--" go to train.py unchanged.
 Run from the repo root, e.g.
     python src/holdout_prior.py --run_dir results/holdout_prior/scalar_total --gpus 0 1 \
         -- --model tf_only --size_factor total --steps2 20000
-    python src/holdout_prior.py --run_dir results/holdout_prior/baseline_ap1 --gpus 0 1 \
+    python src/holdout_prior.py --run_dir results/holdout_prior/baseline_ap1_total --gpus 0 1 \
         -- --model tf_only --size_factor total --activity baseline --activity_penalty 1 --steps2 10000
 
 Writes in run_dir: one checkpoint, Wald file and log per grid point (finished points are
