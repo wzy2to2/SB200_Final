@@ -7,17 +7,21 @@ from E.coli Perturb-seq data.
 The current state of the sigma + TF negative binomial model, its results and
 next steps are written up in [`docs/baseline_report.md`](docs/baseline_report.md).
 The later variants and ablations, the bottlenecks and ranked next steps are in
-[`docs/status_report.html`](docs/status_report.html).
+[`docs/status_report.html`](docs/status_report.html). Cell-level TF activity
+designs and the signed G prior are summarized, with run commands, in
+[`docs/activity_prior_report.md`](docs/activity_prior_report.md).
 
 ## Repository contents
 
 - `src/`: GRN model (`model.py`), data loading (`data.py`), dispersion
   estimation (`dispersion.py`), training (`train.py`), Wald uncertainty for the
-  TF-only model (`uncertainty.py`), empirical Bayes shrinkage of TF effects
-  (`shrinkage.py`), held-out prediction scored per TF (`heldout.py`),
-  split-half reproducibility across guides (`reproducibility.py`), a robust
-  low-rank response shared across knockdowns (`global_program.py`), RegulonDB
-  (`regulondb.py`), operon proxy (`operons.py`) and evaluation (`evaluate.py`) code.
+  TF-only model and conditional Wald for cell-level activity (`uncertainty.py`),
+  empirical Bayes shrinkage of TF effects (`shrinkage.py`), held-out prediction
+  scored per TF (`heldout.py`), split-half reproducibility across guides
+  (`reproducibility.py`), a robust low-rank response shared across knockdowns
+  (`global_program.py`), RegulonDB (`regulondb.py`), the signed G prior and
+  held-out edge split (`g_prior.py`), operon proxy (`operons.py`), evaluation
+  metrics (`evaluate.py`) and full / held-out edge scoring (`evaluate_edges.py`).
 - `data/`: prepared TF-gene, sigma factor-gene networks, TF list, E. coli gene
   coordinates, and local AnnData datasets. The large `.h5ad` files are excluded from Git.
 - `results/`: DESeq2, GRN_lasso, and our fitted model results used for comparisons;
@@ -94,6 +98,24 @@ python src/train.py --model tf_only --size_factor total --offset_from results/gl
     --out results/grn_tf_on_global_total_rank3.pt --steps2 20000
 python src/uncertainty.py results/grn_tf_on_global_total_rank3.pt
 ```
+
+Cell-level TF activity and the signed G prior (all off by default; see
+`docs/activity_prior_report.md`):
+
+```bash
+# --activity scalar (default) | free | kd_zero | baseline (A = a + delta, with --activity_penalty)
+# --g_prior none (default) | all | split (prior on the prior part of the per-TF edge split)
+python src/train.py --model tf_only --size_factor total --activity baseline --activity_penalty 100 \
+    --out results/grn_baseline_ap100_total.pt --steps2 10000 --patience 200
+python src/uncertainty.py results/grn_baseline_ap100_total.pt   # conditional Wald for cell-level activity
+
+# AUPRC, top-k precision / recall / hits / sign accuracy on the full and held-out reference
+python src/evaluate_edges.py results/grn_tf_only_total.pt results/grn_baseline_ap100_total.pt --out results/edge_metrics.csv
+```
+
+`bash results/logs/run_20261201.sh` refits the four final activity / G-prior models in `results/`
+with the settings chosen in `experiments/`. The G-prior hyperparameter search itself lives in
+`experiments/g_prior_search/holdout_prior.py` (the `experiments/` folder is on the `G_prior` branch).
 
 Held-out guides and split-half reproducibility (no RegulonDB involved):
 

@@ -5,6 +5,12 @@ Usage (from the repo root, in the sb200 env):
     python src/train.py --model tf_only --out results/grn_tf_only.pt
     python src/train.py --model null    --out results/grn_null.pt --holdout 0.2
 
+Cell-level TF activity and the signed G prior (see src/g_prior.py):
+    python src/train.py --model tf_only --size_factor total --activity kd_zero \
+        --g_prior split --margin 0 --prior_fraction 0.01 --out results/grn_kd_zero_prior.pt
+    python src/train.py --model tf_only --size_factor total --activity baseline \
+        --activity_penalty 1 --out results/grn_baseline_ap1.pt
+
 Shared programs, then TF effects on top of them (two steps):
     python src/train.py --model shared --w_level perturbation --extra_components 1 \
         --out results/shared_programs.pt
@@ -24,7 +30,8 @@ from tqdm import tqdm
 
 from data import GRNData
 from dispersion import estimate_dispersion
-from model import GRN
+from g_prior import G_PRIOR_MODES, prior_edges
+from model import ACTIVITIES, GRN
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 SHARE_EPS = 1e-3
@@ -101,11 +108,14 @@ def offset_source_config(shared):
     return torch.load(src, map_location="cpu", weights_only=False)["config"]
 
 
+ACTIVITY_PARAMS = {"a", "A", "delta"}
+
+
 def _param_groups(model):
     groups = []
-    for name in ("W", "P", "a", "G", "beta", "gamma", "kappa"):
-        p = getattr(model, name)
-        if p is None or (name == "W" and model.n_sigma == 1):
+    for name in ("W", "P", "a", "A", "delta", "G", "beta", "gamma", "kappa"):
+        p = getattr(model, name, None)
+        if p is None or (name == "W" and model.n_sigma == 1) or (name == "a" and model.A is not None):
             continue
         groups.append({"params": [p], "lr": 0.0, "name": name})
     return groups
@@ -121,8 +131,12 @@ def _reset_adam_at_zero(opt, model):
 
 
 def fit(model, data, cells, stages, lam_sigma, tol=1e-5, window=100, max_decays=5,
-        log_every=100):
+        log_every=100, lam_g=0.0, lam_activity=0.0):
     """Projected Adam with step decay.
+
+    Loss per entry: (NLL + lam_sigma prior_P + lam_g prior_G) / entries
+    + lam_activity prior_activity. Freezing "a" in a stage freezes every
+    activity parameter (a, A, delta) and switches the TF term off.
 
     One optimizer is shared by all stages, so Adam's moment estimates and each
     group's learning-rate reductions carry over: a group that converged with
@@ -140,13 +154,9 @@ def fit(model, data, cells, stages, lam_sigma, tol=1e-5, window=100, max_decays=
     scale = {g["name"]: 1.0 for g in opt.param_groups}
     was_active = set()
     for stage in stages:
-        if "a" in stage.frozen:
-            with torch.no_grad():
-                model.a.zero_()
-        elif model.a.detach().max().item() == 0:
-            with torch.no_grad():
-                model.a.fill_(0.1).mul_(model.a_mask)
-        active = {g["name"] for g in opt.param_groups} - stage.frozen
+        frozen = stage.frozen | (ACTIVITY_PARAMS if "a" in stage.frozen else set())
+        model.reset_activity_("a" not in stage.frozen)
+        active = {g["name"] for g in opt.param_groups} - frozen
         for group in opt.param_groups:
             name = group["name"]
             if name in active and name not in was_active:
@@ -160,17 +170,28 @@ def fit(model, data, cells, stages, lam_sigma, tol=1e-5, window=100, max_decays=
             nll = model.nll(x, model.log_mu(cells, log_s, pert, strain), keep)
             prior = model.prior_P()
             loss = (nll + lam_sigma * prior) / n_entries
+            if lam_g:
+                prior_g = model.prior_G()
+                loss = loss + lam_g * prior_g / n_entries
+            if lam_activity:
+                prior_act = model.prior_activity(cells)
+                loss = loss + lam_activity * prior_act
             loss.backward()
             opt.step()
             model.project_()
             _reset_adam_at_zero(opt, model)
             value = loss.item()
             if step % log_every == 0 or step == stage.steps - 1:
-                history.append({
+                record = {
                     "stage": stage.name, "step": step, "loss": value,
                     "nll_per_entry": nll.item() / n_entries, "prior": prior.item(),
                     "P_zero_frac": float((model.P == 0).float().mean()),
-                })
+                }
+                if lam_g:
+                    record["prior_G"] = prior_g.item()
+                if lam_activity:
+                    record["prior_activity"] = prior_act.item()
+                history.append(record)
                 bar.set_postfix(loss=f"{value:.5f}")
             losses.append(value)
             plateau = (step - last_decay > window
@@ -189,27 +210,37 @@ def fit(model, data, cells, stages, lam_sigma, tol=1e-5, window=100, max_decays=
     return history
 
 
-def heldout_nll(model, data, cells, steps=300, lr=0.01):
+def heldout_nll(model, data, cells, steps=300, lr=0.01, lam_activity=0.0):
     """Per-entry NLL on held-out cells.
 
-    Genes are split in two halves: the held-out cells' sigma activities W_i
-    are folded in on even genes with everything else frozen, and the NLL is
-    reported on odd genes, so per-cell W never sees the scored entries.
+    Genes are split in two halves: the held-out cells' per-cell parameters
+    (sigma activities W_i, and cell-level TF activities A_i or delta_i) are
+    folded in on even genes with everything else frozen, and the NLL is
+    reported on odd genes, so per-cell parameters never see the scored entries.
+    delta is folded in under the training penalty (lam_activity times the mean
+    of delta^2 over the held-out rows, against the per-entry NLL).
     With W shared per perturbation group (cell_group), held-out cells use their
-    group's fitted W and nothing is folded in.
+    group's fitted W.
     """
     x, log_s, keep, pert, strain = data.batch(cells)
     genes = torch.arange(data.n_genes, device=x.device)
     fold_in = keep & (genes % 2 == 0).unsqueeze(0)
     score = keep & (genes % 2 == 1).unsqueeze(0)
-    if model.n_sigma > 1 and model.cell_group is None:
+    folded = [model.W] if model.n_sigma > 1 and model.cell_group is None else []
+    folded += [p for p in (model.A, model.delta) if p is not None]
+    if folded:
+        n_fold = float(fold_in.sum())
         for p in model.parameters():
             p.requires_grad_(False)
-        model.W.requires_grad_(True)
-        opt = torch.optim.Adam([model.W], lr=lr)
+        for p in folded:
+            p.requires_grad_(True)
+        opt = torch.optim.Adam(folded, lr=lr)
         for _ in range(steps):
             opt.zero_grad()
-            model.nll(x, model.log_mu(cells, log_s, pert, strain), fold_in).backward()
+            loss = model.nll(x, model.log_mu(cells, log_s, pert, strain), fold_in)
+            if lam_activity:
+                loss = loss + lam_activity * n_fold * model.prior_activity(cells)
+            loss.backward()
             opt.step()
             model.project_()
         for p in model.parameters():
@@ -285,12 +316,37 @@ def main():
                              "it becomes a fixed per-perturbation offset and TF effects are fitted on top")
     parser.add_argument("--lam_sigma_frac", type=float, default=0.1,
                         help="lambda_sigma = frac * initial NLL / number of prior pairs")
+    parser.add_argument("--activity", choices=ACTIVITIES, default="scalar",
+                        help="TF activity matrix A: scalar a_j (original), free per-cell A >= 0, kd_zero "
+                             "(free with the knocked-down TF at 0), or baseline A = a + delta")
+    parser.add_argument("--activity_penalty", type=float, default=0.0,
+                        help="--activity baseline: weight of mean(delta^2), added to the per-entry loss")
+    parser.add_argument("--g_prior", choices=G_PRIOR_MODES, default="none",
+                        help="signed G prior on RegulonDB edges: none, all signed edges, or the prior part "
+                             "of the per-TF edge split (validation / test edges withheld)")
+    parser.add_argument("--margin", type=float, default=0.0,
+                        help="G prior: penalize sign_jg * G_jg below this margin")
+    parser.add_argument("--prior_fraction", type=float, default=0.01,
+                        help="G prior: lambda_G = fraction * initial NLL / initial prior_G")
+    parser.add_argument("--split_seed", type=int, default=42, help="seed of the --g_prior split edge split")
+    parser.add_argument("--network", type=Path, default=PROJECT_ROOT / "data" / "tf_network.csv",
+                        help="signed TF network for the G prior")
+    parser.add_argument("--patience", type=int, default=100,
+                        help="steps without relative improvement 1e-5 before the learning rate is halved")
     parser.add_argument("--steps1", type=int, default=500)
     parser.add_argument("--steps2", type=int, default=2000)
     parser.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
     args = parser.parse_args()
     if args.model not in ("sigma", "shared") and (args.extra_components or args.w_level != "cell"):
         parser.error("--extra_components and --w_level apply only to --model sigma or shared")
+    if args.model in ("null", "shared") and (args.activity != "scalar" or args.g_prior != "none"):
+        parser.error("--activity and --g_prior need TF effects (--model tf_only or sigma)")
+    if args.activity != "scalar" and args.guide_key:
+        parser.error("--guide_key (per-guide kappa) applies only to --activity scalar")
+    if args.activity_penalty and args.activity != "baseline":
+        parser.error("--activity_penalty applies only to --activity baseline")
+    if not (args.margin >= 0 and args.prior_fraction >= 0 and args.activity_penalty >= 0) or args.patience < 1:
+        parser.error("margin, prior_fraction and activity_penalty must be nonnegative; patience positive")
     torch.manual_seed(args.seed)
     t0 = time.time()
 
@@ -358,6 +414,10 @@ def main():
             train, test = test, train
     else:
         train, test = np.arange(data.n_cells), np.array([], dtype=int)
+    edges = prior_edges(args.network, data.gene_names, data.regulator_names, args.g_prior, args.split_seed)
+    if args.g_prior != "none":
+        print(f"G prior ({args.g_prior}): {int(edges['prior'].sum())} prior edges, "
+              f"{int(edges['validation'].sum())} validation, {int(edges['test'].sum())} test; margin {args.margin}")
     guide_seen = None
     if guide is not None:  # guides with no training cells keep kappa = 1 and stay out of the mean
         g_train = guide[torch.as_tensor(train)]
@@ -371,6 +431,8 @@ def main():
         a_mask=has_cells.cpu(), seed=args.seed,
         cell_group=cell_group, group_offset=group_offset, depth_slope=args.depth_slope,
         guide=guide, guide_tf=guide_tf, guide_seen=guide_seen,
+        activity=args.activity, pert=None if args.activity == "scalar" else data.pert.cpu(),
+        directions=edges["directions"], margin=args.margin,
     ).to(args.device)
     train_t = torch.as_tensor(train, device=args.device)
 
@@ -381,8 +443,17 @@ def main():
             nll0 = float(model.nll(x, model.log_mu(train_t, log_s, pert, strain), keep))
         lam_sigma = args.lam_sigma_frac * nll0 / int(sigma_sets.sum())
         print(f"lambda_sigma = {lam_sigma:.1f} (initial NLL {nll0:.3e}, {int(sigma_sets.sum())} prior pairs)")
+    lam_g = 0.0
+    if edges["directions"] is not None and args.prior_fraction > 0:
+        with torch.no_grad():
+            x, log_s, keep, pert, strain = data.batch(train_t)
+            nll0 = float(model.nll(x, model.log_mu(train_t, log_s, pert, strain), keep))
+            prior_g0 = float(model.prior_G())
+        lam_g = args.prior_fraction * nll0 / prior_g0 if prior_g0 > 0 else 0.0
+        print(f"lambda_G = {lam_g:.4g} (initial NLL {nll0:.3e}, initial prior_G {prior_g0:.4g})")
 
-    lr = {"W": 0.01, "P": 0.01, "a": 0.02, "G": 0.001, "beta": 0.01, "gamma": 0.01, "kappa": 0.01}
+    lr = {"W": 0.01, "P": 0.01, "a": 0.02, "A": 0.02, "delta": 0.02, "G": 0.001, "beta": 0.01,
+          "gamma": 0.01, "kappa": 0.01}
     lr2 = dict(lr, P=0.003)
     if args.model == "sigma":
         stages = [_Stage("sigma_only", args.steps1, lr, frozen={"a", "G"}),
@@ -393,18 +464,21 @@ def main():
         stages = [_Stage("shared_programs", args.steps1, lr, frozen={"a", "G"})]
     else:
         stages = [_Stage("baseline_only", args.steps2, lr, frozen={"a", "G"})]
-    history = fit(model, data, train_t, stages, lam_sigma)
+    history = fit(model, data, train_t, stages, lam_sigma, window=args.patience,
+                  lam_g=lam_g, lam_activity=args.activity_penalty)
     print(f"fit done: loss {history[-1]['loss']:.6f}, NLL/entry {history[-1]['nll_per_entry']:.5f} "
           f"({time.time() - t0:.0f}s)")
 
+    W_export = model.export_W().cpu()
     result = {}
     if len(test):
-        result["heldout_nll_per_entry"] = heldout_nll(model, data, torch.as_tensor(test, device=args.device))
+        result["heldout_nll_per_entry"] = heldout_nll(model, data, torch.as_tensor(test, device=args.device),
+                                                      lam_activity=args.activity_penalty)
         print(f"held-out NLL/entry (odd genes): {result['heldout_nll_per_entry']:.5f}")
 
     args.out.parent.mkdir(parents=True, exist_ok=True)
     torch.save({
-        "state_dict": {"W": model.export_W().cpu()},
+        "state_dict": {"W": W_export},
         "gene_names": data.gene_names,
         "regulator_names": data.regulator_names,
         "params": {k: v.detach().cpu() for k, v in model.state_dict().items()},
@@ -413,6 +487,11 @@ def main():
         "guide_names": guide_names,
         "dispersion": disp,
         "lam_sigma": lam_sigma,
+        "lam_G": lam_g,
+        # G-prior edge sets (genes x TFs like state_dict['W']); recomputable with src/g_prior.py
+        **({} if args.g_prior == "none" else {
+            f"{k}_edges": edges[k].T.contiguous() for k in ("prior", "validation", "test")}),
+        "A": None if args.activity == "scalar" else model.activities().detach().cpu(),
         "history": history,
         "result": result,
         "train_cells": train,

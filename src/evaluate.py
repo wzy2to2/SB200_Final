@@ -243,6 +243,77 @@ def top_new_edges(weight_mat, allowed_mask, gt_edge_mat, gene_names, regulator_n
         }
     )
 
+def candidate_masks(truth, gene_names, regulator_names, heldout=None,
+                    excluded_genes=("dcas9", "tetr")):
+    """Candidate-pair masks (n_genes, n_regulators) for edge evaluation.
+
+    "full": every pair except self-regulation. With `heldout` (bool, genes x
+    TFs, e.g. the test edges of src/g_prior.split_signed_edges) also
+    "holdout": the held-out edges against unannotated pairs only; every other
+    known edge and the excluded genes (dCas9 / TetR constructs) are removed,
+    so edges a G prior has seen can neither help nor hurt.
+    """
+    truth = np.asarray(truth)
+    gene_index = {g: i for i, g in enumerate(gene_names)}
+    full = np.ones(truth.shape, dtype=bool)
+    for j, r in enumerate(regulator_names):
+        if r in gene_index:
+            full[gene_index[r], j] = False
+    masks = {"full": full}
+    if heldout is not None:
+        heldout = _as_numpy(heldout).astype(bool)
+        if heldout.shape != truth.shape:
+            raise ValueError("heldout must have shape (n_genes, n_regulators)")
+        mask = full & (np.isnan(truth) | heldout)
+        for g in excluded_genes:
+            if g in gene_index:
+                mask[gene_index[g], :] = False
+        masks["holdout"] = mask
+    return masks
+
+
+def edge_metrics(score_mat, allowed_mask, gt_edge_mat, top_k=5000, sign_mat=None):
+    """AUPRC / AUROC by |score| and precision, recall, hits and sign accuracy
+    of the top_k pairs, for scores that may contain NaN (unscored pairs rank
+    last and count in the recall denominator).
+
+    Signs come from sign_mat (default score_mat); dual reference edges
+    (function 0) count as correct, as in sign_accuracy().
+    """
+    score = np.nan_to_num(_as_numpy(score_mat).astype(float), nan=0.0, posinf=0.0, neginf=0.0)
+    sign = score if sign_mat is None else _as_numpy(sign_mat)
+    allowed = _as_numpy(allowed_mask).astype(bool)
+    truth = np.asarray(gt_edge_mat)
+    known = ~np.isnan(truth)
+    if score.shape != truth.shape or allowed.shape != truth.shape or sign.shape != truth.shape:
+        raise ValueError("score, mask, sign and reference matrices must have the same shape")
+    y = known[allowed]
+    if not y.any():
+        raise ValueError("no reference edges among the allowed pairs")
+    magnitude = np.abs(score)
+    idx = np.flatnonzero(allowed)
+    order = idx[np.argsort(-magnitude.ravel()[idx], kind="stable")[:top_k]]
+    predicted = np.zeros(score.size, dtype=bool)
+    predicted[order] = True
+    predicted = predicted.reshape(score.shape) & (magnitude > 0)
+    hits = predicted & known
+    n_hits = int(hits.sum())
+    correct = int(((truth == 0) | (np.sign(sign) == truth))[hits].sum())
+    return {
+        "AUPRC": float(average_precision_score(y, magnitude[allowed])),
+        "AUROC": float(roc_auc_score(y, magnitude[allowed])),
+        "random_AUPRC": float(y.mean()),
+        "top_k": int(top_k),
+        "predictions": int(predicted.sum()),
+        "hits": n_hits,
+        "precision": n_hits / int(predicted.sum()) if predicted.any() else np.nan,
+        "recall": n_hits / int(y.sum()),
+        "sign_accuracy": correct / n_hits if n_hits else np.nan,
+        "positives": int(y.sum()),
+        "candidates": int(allowed.sum()),
+        "unscored_candidates": int((~np.isfinite(_as_numpy(score_mat)) & allowed).sum()),
+    }
+
 def scale_per_regulator(weight_mat, allowed_mask):
     """Divide each regulator's column by its L2 norm over the allowed genes.
 
