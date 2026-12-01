@@ -1,0 +1,362 @@
+cells=10209 genes=3936 TFs=186 device=cuda
+margin=0.0 signed_edges prior=2025 validation=682 test=680 lambda_G=0 lambda_sigma=0
+{"step": 0, "loss": 1.3875534534454346, "nll_per_entry": 1.3875534741941522, "prior_G": 0.2462240606546402, "prior_sigma": 0.0, "prior_activity": 0.0}
+{"step": 100, "loss": 1.3521406650543213, "nll_per_entry": 1.3435238442649262, "prior_G": 0.22175665199756622, "prior_sigma": 0.0, "prior_activity": 0.02872287482023239}
+{"step": 200, "loss": 1.3519186973571777, "nll_per_entry": 1.3430611116605404, "prior_G": 0.22942154109477997, "prior_sigma": 0.0, "prior_activity": 0.029525408521294594}
+{"step": 300, "loss": 1.3520673513412476, "nll_per_entry": 1.3435183651921079, "prior_G": 0.24302835762500763, "prior_sigma": 0.0, "prior_activity": 0.028496574610471725}
+Learning-rate reduction 1 at step 352
+{"step": 400, "loss": 1.3520898818969727, "nll_per_entry": 1.3437485858699842, "prior_G": 0.23819220066070557, "prior_sigma": 0.0, "prior_activity": 0.027804424986243248}
+{"step": 500, "loss": 1.3518433570861816, "nll_per_entry": 1.3435031234077224, "prior_G": 0.23164650797843933, "prior_sigma": 0.0, "prior_activity": 0.02780059725046158}
+{"step": 600, "loss": 1.3516807556152344, "nll_per_entry": 1.343302489723065, "prior_G": 0.22904029488563538, "prior_sigma": 0.0, "prior_activity": 0.02792736329138279}
+{"step": 700, "loss": 1.3516441583633423, "nll_per_entry": 1.3433226128632343, "prior_G": 0.229940265417099, "prior_sigma": 0.0, "prior_activity": 0.02773834764957428}
+{"step": 800, "loss": 1.3516969680786133, "nll_per_entry": 1.3434767242386885, "prior_G": 0.23198458552360535, "prior_sigma": 0.0, "prior_activity": 0.02740071713924408}
+Learning-rate reduction 2 at step 862
+{"step": 900, "loss": 1.3516943454742432, "nll_per_entry": 1.3435889954217117, "prior_G": 0.23101189732551575, "prior_sigma": 0.0, "prior_activity": 0.02701796591281891}
+{"step": 1000, "loss": 1.351576328277588, "nll_per_entry": 1.3435285263816983, "prior_G": 0.22625742852687836, "prior_sigma": 0.0, "prior_activity": 0.026826025918126106}
+{"step": 1100, "loss": 1.3514312505722046, "nll_per_entry": 1.3433999175997258, "prior_G": 0.22111661732196808, "prior_sigma": 0.0, "prior_activity": 0.026771245524287224}
+{"step": 1200, "loss": 1.3512802124023438, "nll_per_entry": 1.3432431164976153, "prior_G": 0.2167753279209137, "prior_sigma": 0.0, "prior_activity": 0.02679022215306759}
+{"step": 1300, "loss": 1.3511329889297485, "nll_per_entry": 1.3430794416496055, "prior_G": 0.21457554399967194, "prior_sigma": 0.0, "prior_activity": 0.026845328509807587}
+{"step": 1400, "loss": 1.3510760068893433, "nll_per_entry": 1.3430116007661637, "prior_G": 0.2150283306837082, "prior_sigma": 0.0, "prior_activity": 0.02688131481409073}
+{"step": 1500, "loss": 1.3510695695877075, "nll_per_entry": 1.3430285360821477, "prior_G": 0.21728834509849548, "prior_sigma": 0.0, "prior_activity": 0.0268035177141428}
+{"step": 1600, "loss": 1.3510502576828003, "nll_per_entry": 1.343062207475104, "prior_G": 0.2193722426891327, "prior_sigma": 0.0, "prior_activity": 0.0266268290579319}
+Learning-rate reduction 3 at step 1639
+{"step": 1700, "loss": 1.3510419130325317, "nll_per_entry": 1.3431004613653266, "prior_G": 0.22033293545246124, "prior_sigma": 0.0, "prior_activity": 0.02647167257964611}
+{"step": 1800, "loss": 1.3509719371795654, "nll_per_entry": 1.3430640006262082, "prior_G": 0.22048437595367432, "prior_sigma": 0.0, "prior_activity": 0.026360075920820236}
+{"step": 1900, "loss": 1.3508820533752441, "nll_per_entry": 1.3429934700161101, "prior_G": 0.22067072987556458, "prior_sigma": 0.0, "prior_activity": 0.026295077055692673}
+{"step": 2000, "loss": 1.350785255432129, "nll_per_entry": 1.3429048086559587, "prior_G": 0.2207801640033722, "prior_sigma": 0.0, "prior_activity": 0.02626802586019039}
+{"step": 2100, "loss": 1.3506855964660645, "nll_per_entry": 1.342804591433136, "prior_G": 0.22057855129241943, "prior_sigma": 0.0, "prior_activity": 0.026270141825079918}
+{"step": 2200, "loss": 1.3505852222442627, "nll_per_entry": 1.3426971019863905, "prior_G": 0.21993231773376465, "prior_sigma": 0.0, "prior_activity": 0.026293452829122543}
+{"step": 2300, "loss": 1.3504838943481445, "nll_per_entry": 1.3425846315643557, "prior_G": 0.219012051820755, "prior_sigma": 0.0, "prior_activity": 0.02633105404675007}
+{"step": 2400, "loss": 1.350403904914856, "nll_per_entry": 1.3424891960778107, "prior_G": 0.21817219257354736, "prior_sigma": 0.0, "prior_activity": 0.0263822041451931}
+{"step": 2500, "loss": 1.3503670692443848, "nll_per_entry": 1.3424460608318045, "prior_G": 0.2176685482263565, "prior_sigma": 0.0, "prior_activity": 0.02640319988131523}
+{"step": 2600, "loss": 1.3503526449203491, "nll_per_entry": 1.3424389878468934, "prior_G": 0.21738339960575104, "prior_sigma": 0.0, "prior_activity": 0.026379138231277466}
+{"step": 2700, "loss": 1.3503378629684448, "nll_per_entry": 1.3424395855639282, "prior_G": 0.21746885776519775, "prior_sigma": 0.0, "prior_activity": 0.02632780373096466}
+{"step": 2800, "loss": 1.3503222465515137, "nll_per_entry": 1.3424511414265996, "prior_G": 0.21783816814422607, "prior_sigma": 0.0, "prior_activity": 0.026237251237034798}
+{"step": 2900, "loss": 1.3503096103668213, "nll_per_entry": 1.3424689733181356, "prior_G": 0.21843817830085754, "prior_sigma": 0.0, "prior_activity": 0.026135381311178207}
+{"step": 3000, "loss": 1.3503011465072632, "nll_per_entry": 1.3424973648772853, "prior_G": 0.21912544965744019, "prior_sigma": 0.0, "prior_activity": 0.02601276896893978}
+{"step": 3100, "loss": 1.350281834602356, "nll_per_entry": 1.3425129055201883, "prior_G": 0.21982009708881378, "prior_sigma": 0.0, "prior_activity": 0.02589644119143486}
+{"step": 3200, "loss": 1.3502610921859741, "nll_per_entry": 1.3425320324652996, "prior_G": 0.22019770741462708, "prior_sigma": 0.0, "prior_activity": 0.02576335333287716}
+{"step": 3300, "loss": 1.3502475023269653, "nll_per_entry": 1.3425573358197698, "prior_G": 0.22045397758483887, "prior_sigma": 0.0, "prior_activity": 0.02563382312655449}
+{"step": 3400, "loss": 1.3502475023269653, "nll_per_entry": 1.3425951912319694, "prior_G": 0.22055085003376007, "prior_sigma": 0.0, "prior_activity": 0.02550743706524372}
+{"step": 3500, "loss": 1.350218653678894, "nll_per_entry": 1.3426035592704555, "prior_G": 0.22086596488952637, "prior_sigma": 0.0, "prior_activity": 0.02538362145423889}
+{"step": 3600, "loss": 1.3502073287963867, "nll_per_entry": 1.3426286633859141, "prior_G": 0.22122372686862946, "prior_sigma": 0.0, "prior_activity": 0.025262149050831795}
+{"step": 3700, "loss": 1.3501856327056885, "nll_per_entry": 1.342641414682655, "prior_G": 0.22203075885772705, "prior_sigma": 0.0, "prior_activity": 0.025147663429379463}
+{"step": 3800, "loss": 1.3501715660095215, "nll_per_entry": 1.3426634305934342, "prior_G": 0.22338056564331055, "prior_sigma": 0.0, "prior_activity": 0.025027161464095116}
+{"step": 3900, "loss": 1.3501564264297485, "nll_per_entry": 1.3426852472652018, "prior_G": 0.22551286220550537, "prior_sigma": 0.0, "prior_activity": 0.02490381896495819}
+{"step": 4000, "loss": 1.3501466512680054, "nll_per_entry": 1.3427109490976952, "prior_G": 0.22794651985168457, "prior_sigma": 0.0, "prior_activity": 0.024785451591014862}
+{"step": 4100, "loss": 1.3501249551773071, "nll_per_entry": 1.3427233019164129, "prior_G": 0.23013706505298615, "prior_sigma": 0.0, "prior_activity": 0.024672389030456543}
+{"step": 4200, "loss": 1.350111722946167, "nll_per_entry": 1.342745815924721, "prior_G": 0.23193249106407166, "prior_sigma": 0.0, "prior_activity": 0.024553271010518074}
+{"step": 4300, "loss": 1.350093960762024, "nll_per_entry": 1.3427628508602107, "prior_G": 0.23341690003871918, "prior_sigma": 0.0, "prior_activity": 0.02443726733326912}
+{"step": 4400, "loss": 1.3500746488571167, "nll_per_entry": 1.3427760006349747, "prior_G": 0.23481257259845734, "prior_sigma": 0.0, "prior_activity": 0.024328850209712982}
+{"step": 4500, "loss": 1.3500572443008423, "nll_per_entry": 1.3427911427998545, "prior_G": 0.2361350804567337, "prior_sigma": 0.0, "prior_activity": 0.024220388382673264}
+{"step": 4600, "loss": 1.350089430809021, "nll_per_entry": 1.3428577882492267, "prior_G": 0.23698332905769348, "prior_sigma": 0.0, "prior_activity": 0.024105316027998924}
+{"step": 4700, "loss": 1.3500210046768188, "nll_per_entry": 1.342820630173568, "prior_G": 0.23737360537052155, "prior_sigma": 0.0, "prior_activity": 0.024001242592930794}
+{"step": 4800, "loss": 1.3500018119812012, "nll_per_entry": 1.3428338795678376, "prior_G": 0.23712995648384094, "prior_sigma": 0.0, "prior_activity": 0.023892948403954506}
+{"step": 4900, "loss": 1.3499783277511597, "nll_per_entry": 1.342844040757428, "prior_G": 0.23630371689796448, "prior_sigma": 0.0, "prior_activity": 0.02378104068338871}
+{"step": 5000, "loss": 1.3499499559402466, "nll_per_entry": 1.3428484240156826, "prior_G": 0.23520413041114807, "prior_sigma": 0.0, "prior_activity": 0.023671846836805344}
+{"step": 5100, "loss": 1.3499242067337036, "nll_per_entry": 1.3428536042299837, "prior_G": 0.23419663310050964, "prior_sigma": 0.0, "prior_activity": 0.023568904027342796}
+{"step": 5200, "loss": 1.3498985767364502, "nll_per_entry": 1.3428601791173658, "prior_G": 0.23334918916225433, "prior_sigma": 0.0, "prior_activity": 0.02346116304397583}
+{"step": 5300, "loss": 1.349896788597107, "nll_per_entry": 1.3428906626861368, "prior_G": 0.23264119029045105, "prior_sigma": 0.0, "prior_activity": 0.02335379831492901}
+{"step": 5400, "loss": 1.3498411178588867, "nll_per_entry": 1.3428674513412882, "prior_G": 0.23201124370098114, "prior_sigma": 0.0, "prior_activity": 0.023245371878147125}
+{"step": 5500, "loss": 1.349827766418457, "nll_per_entry": 1.3428856817108474, "prior_G": 0.23135869204998016, "prior_sigma": 0.0, "prior_activity": 0.023140238597989082}
+{"step": 5600, "loss": 1.3497728109359741, "nll_per_entry": 1.3428601791173658, "prior_G": 0.23087242245674133, "prior_sigma": 0.0, "prior_activity": 0.02304184064269066}
+{"step": 5700, "loss": 1.3497509956359863, "nll_per_entry": 1.3428691448728867, "prior_G": 0.2305840402841568, "prior_sigma": 0.0, "prior_activity": 0.022939609363675117}
+{"step": 5800, "loss": 1.3497203588485718, "nll_per_entry": 1.3428688460143692, "prior_G": 0.23040726780891418, "prior_sigma": 0.0, "prior_activity": 0.022838564589619637}
+{"step": 5900, "loss": 1.3496761322021484, "nll_per_entry": 1.3428550985225705, "prior_G": 0.23038122057914734, "prior_sigma": 0.0, "prior_activity": 0.022736674174666405}
+{"step": 6000, "loss": 1.3496525287628174, "nll_per_entry": 1.342862769224516, "prior_G": 0.23054780066013336, "prior_sigma": 0.0, "prior_activity": 0.02263258397579193}
+{"step": 6100, "loss": 1.3496301174163818, "nll_per_entry": 1.3428709380239907, "prior_G": 0.2310294508934021, "prior_sigma": 0.0, "prior_activity": 0.02253039740025997}
+{"step": 6200, "loss": 1.3495726585388184, "nll_per_entry": 1.3428452361914975, "prior_G": 0.23159226775169373, "prior_sigma": 0.0, "prior_activity": 0.022424805909395218}
+{"step": 6300, "loss": 1.349548578262329, "nll_per_entry": 1.3428537038494894, "prior_G": 0.23200705647468567, "prior_sigma": 0.0, "prior_activity": 0.022316470742225647}
+{"step": 6400, "loss": 1.3495203256607056, "nll_per_entry": 1.342857190532192, "prior_G": 0.23213189840316772, "prior_sigma": 0.0, "prior_activity": 0.022210154682397842}
+{"step": 6500, "loss": 1.3494902849197388, "nll_per_entry": 1.34286007949786, "prior_G": 0.23214638233184814, "prior_sigma": 0.0, "prior_activity": 0.022100744768977165}
+{"step": 6600, "loss": 1.3494462966918945, "nll_per_entry": 1.3428472285816133, "prior_G": 0.2321886122226715, "prior_sigma": 0.0, "prior_activity": 0.021996716037392616}
+{"step": 6700, "loss": 1.3493982553482056, "nll_per_entry": 1.3428295959290888, "prior_G": 0.23201248049736023, "prior_sigma": 0.0, "prior_activity": 0.021895574405789375}
+{"step": 6800, "loss": 1.349355697631836, "nll_per_entry": 1.342816745012842, "prior_G": 0.2317357361316681, "prior_sigma": 0.0, "prior_activity": 0.02179674245417118}
+{"step": 6900, "loss": 1.3494138717651367, "nll_per_entry": 1.3429037128413952, "prior_G": 0.2311752438545227, "prior_sigma": 0.0, "prior_activity": 0.021700434386730194}
+{"step": 7000, "loss": 1.3493016958236694, "nll_per_entry": 1.3428194347394984, "prior_G": 0.23032253980636597, "prior_sigma": 0.0, "prior_activity": 0.02160743437707424}
+{"step": 7100, "loss": 1.3492604494094849, "nll_per_entry": 1.3428053883891822, "prior_G": 0.22963204979896545, "prior_sigma": 0.0, "prior_activity": 0.021516786888241768}
+{"step": 7200, "loss": 1.3492375612258911, "nll_per_entry": 1.342808775452379, "prior_G": 0.2291586995124817, "prior_sigma": 0.0, "prior_activity": 0.021429553627967834}
+{"step": 7300, "loss": 1.3491899967193604, "nll_per_entry": 1.3427866599220941, "prior_G": 0.2289060354232788, "prior_sigma": 0.0, "prior_activity": 0.021344464272260666}
+{"step": 7400, "loss": 1.3491557836532593, "nll_per_entry": 1.3427774949275615, "prior_G": 0.22861415147781372, "prior_sigma": 0.0, "prior_activity": 0.02126111276447773}
+{"step": 7500, "loss": 1.3491134643554688, "nll_per_entry": 1.3427592645580024, "prior_G": 0.22820964455604553, "prior_sigma": 0.0, "prior_activity": 0.021180743351578712}
+{"step": 7600, "loss": 1.3490804433822632, "nll_per_entry": 1.3427501991829756, "prior_G": 0.227627232670784, "prior_sigma": 0.0, "prior_activity": 0.02110067568719387}
+{"step": 7700, "loss": 1.3490259647369385, "nll_per_entry": 1.3427179224631003, "prior_G": 0.22690993547439575, "prior_sigma": 0.0, "prior_activity": 0.02102711796760559}
+{"step": 7800, "loss": 1.3489855527877808, "nll_per_entry": 1.342699193996012, "prior_G": 0.22604309022426605, "prior_sigma": 0.0, "prior_activity": 0.020954696461558342}
+{"step": 7900, "loss": 1.3489832878112793, "nll_per_entry": 1.342718022082606, "prior_G": 0.22504600882530212, "prior_sigma": 0.0, "prior_activity": 0.020884139463305473}
+{"step": 8000, "loss": 1.348919153213501, "nll_per_entry": 1.3426736914025303, "prior_G": 0.22385433316230774, "prior_sigma": 0.0, "prior_activity": 0.020818330347537994}
+{"step": 8100, "loss": 1.3488599061965942, "nll_per_entry": 1.3426336443612035, "prior_G": 0.2225528061389923, "prior_sigma": 0.0, "prior_activity": 0.020754391327500343}
+{"step": 8200, "loss": 1.3488272428512573, "nll_per_entry": 1.3426210923034743, "prior_G": 0.22146806120872498, "prior_sigma": 0.0, "prior_activity": 0.020687272772192955}
+{"step": 8300, "loss": 1.3487993478775024, "nll_per_entry": 1.342612724264988, "prior_G": 0.2206934243440628, "prior_sigma": 0.0, "prior_activity": 0.02062210440635681}
+{"step": 8400, "loss": 1.3487855195999146, "nll_per_entry": 1.3426190999133585, "prior_G": 0.22013583779335022, "prior_sigma": 0.0, "prior_activity": 0.020555052906274796}
+{"step": 8500, "loss": 1.3487032651901245, "nll_per_entry": 1.3425564392442177, "prior_G": 0.21984708309173584, "prior_sigma": 0.0, "prior_activity": 0.020489472895860672}
+{"step": 8600, "loss": 1.348750352859497, "nll_per_entry": 1.3426246786056826, "prior_G": 0.2199113965034485, "prior_sigma": 0.0, "prior_activity": 0.02041890099644661}
+{"step": 8700, "loss": 1.3486233949661255, "nll_per_entry": 1.3425180857344892, "prior_G": 0.22030887007713318, "prior_sigma": 0.0, "prior_activity": 0.020351191982626915}
+{"step": 8800, "loss": 1.3486016988754272, "nll_per_entry": 1.3425174880174546, "prior_G": 0.22107857465744019, "prior_sigma": 0.0, "prior_activity": 0.02028069645166397}
+{"step": 8900, "loss": 1.3485711812973022, "nll_per_entry": 1.3425075260668757, "prior_G": 0.22226426005363464, "prior_sigma": 0.0, "prior_activity": 0.020212290808558464}
+{"step": 9000, "loss": 1.348520278930664, "nll_per_entry": 1.3424786364101973, "prior_G": 0.22357109189033508, "prior_sigma": 0.0, "prior_activity": 0.020138874650001526}
+{"step": 9100, "loss": 1.3484712839126587, "nll_per_entry": 1.34244994599253, "prior_G": 0.225031778216362, "prior_sigma": 0.0, "prior_activity": 0.020071368664503098}
+{"step": 9200, "loss": 1.3484386205673218, "nll_per_entry": 1.3424370950762836, "prior_G": 0.22660142183303833, "prior_sigma": 0.0, "prior_activity": 0.02000509575009346}
+{"step": 9300, "loss": 1.3485058546066284, "nll_per_entry": 1.3425248598608828, "prior_G": 0.22825835645198822, "prior_sigma": 0.0, "prior_activity": 0.01993662863969803}
+{"step": 9400, "loss": 1.3483836650848389, "nll_per_entry": 1.3424206578578284, "prior_G": 0.22998838126659393, "prior_sigma": 0.0, "prior_activity": 0.019876569509506226}
+{"step": 9500, "loss": 1.3483669757843018, "nll_per_entry": 1.342421355194369, "prior_G": 0.23188769817352295, "prior_sigma": 0.0, "prior_activity": 0.01981886848807335}
+{"step": 9600, "loss": 1.3483072519302368, "nll_per_entry": 1.3423780207093512, "prior_G": 0.23371687531471252, "prior_sigma": 0.0, "prior_activity": 0.019764190539717674}
+{"step": 9700, "loss": 1.3483316898345947, "nll_per_entry": 1.3424174700336433, "prior_G": 0.23556171357631683, "prior_sigma": 0.0, "prior_activity": 0.019714228808879852}
+{"step": 9800, "loss": 1.3482458591461182, "nll_per_entry": 1.3423451462724412, "prior_G": 0.2372000515460968, "prior_sigma": 0.0, "prior_activity": 0.01966916210949421}
+{"step": 9900, "loss": 1.3482362031936646, "nll_per_entry": 1.3423482344771205, "prior_G": 0.2388949692249298, "prior_sigma": 0.0, "prior_activity": 0.01962645910680294}
+{"step": 9999, "loss": 1.3482719659805298, "nll_per_entry": 1.3423984427080378, "prior_G": 0.2405838966369629, "prior_sigma": 0.0, "prior_activity": 0.019578488543629646}
+Saved experiments/activity_baseline/runs/strong_penalty_20261130/ap_0.3/model.pt
+genes 16/3936
+genes 32/3936
+genes 48/3936
+genes 64/3936
+genes 80/3936
+genes 96/3936
+genes 112/3936
+genes 128/3936
+genes 144/3936
+genes 160/3936
+genes 176/3936
+genes 192/3936
+genes 208/3936
+genes 224/3936
+genes 240/3936
+genes 256/3936
+genes 272/3936
+genes 288/3936
+genes 304/3936
+genes 320/3936
+genes 336/3936
+genes 352/3936
+genes 368/3936
+genes 384/3936
+genes 400/3936
+genes 416/3936
+genes 432/3936
+genes 448/3936
+genes 464/3936
+genes 480/3936
+genes 496/3936
+genes 512/3936
+genes 528/3936
+genes 544/3936
+genes 560/3936
+genes 576/3936
+genes 592/3936
+genes 608/3936
+genes 624/3936
+genes 640/3936
+genes 656/3936
+genes 672/3936
+genes 688/3936
+genes 704/3936
+genes 720/3936
+genes 736/3936
+genes 752/3936
+genes 768/3936
+genes 784/3936
+genes 800/3936
+genes 816/3936
+genes 832/3936
+genes 848/3936
+genes 864/3936
+genes 880/3936
+genes 896/3936
+genes 912/3936
+genes 928/3936
+genes 944/3936
+genes 960/3936
+genes 976/3936
+genes 992/3936
+genes 1008/3936
+genes 1024/3936
+genes 1040/3936
+genes 1056/3936
+genes 1072/3936
+genes 1088/3936
+genes 1104/3936
+genes 1120/3936
+genes 1136/3936
+genes 1152/3936
+genes 1168/3936
+genes 1184/3936
+genes 1200/3936
+genes 1216/3936
+genes 1232/3936
+genes 1248/3936
+genes 1264/3936
+genes 1280/3936
+genes 1296/3936
+genes 1312/3936
+genes 1328/3936
+genes 1344/3936
+genes 1360/3936
+genes 1376/3936
+genes 1392/3936
+genes 1408/3936
+genes 1424/3936
+genes 1440/3936
+genes 1456/3936
+genes 1472/3936
+genes 1488/3936
+genes 1504/3936
+genes 1520/3936
+genes 1536/3936
+genes 1552/3936
+genes 1568/3936
+genes 1584/3936
+genes 1600/3936
+genes 1616/3936
+genes 1632/3936
+genes 1648/3936
+genes 1664/3936
+genes 1680/3936
+genes 1696/3936
+genes 1712/3936
+genes 1728/3936
+genes 1744/3936
+genes 1760/3936
+genes 1776/3936
+genes 1792/3936
+genes 1808/3936
+genes 1824/3936
+genes 1840/3936
+genes 1856/3936
+genes 1872/3936
+genes 1888/3936
+genes 1904/3936
+genes 1920/3936
+genes 1936/3936
+genes 1952/3936
+genes 1968/3936
+genes 1984/3936
+genes 2000/3936
+genes 2016/3936
+genes 2032/3936
+genes 2048/3936
+genes 2064/3936
+genes 2080/3936
+genes 2096/3936
+genes 2112/3936
+genes 2128/3936
+genes 2144/3936
+genes 2160/3936
+genes 2176/3936
+genes 2192/3936
+genes 2208/3936
+genes 2224/3936
+genes 2240/3936
+genes 2256/3936
+genes 2272/3936
+genes 2288/3936
+genes 2304/3936
+genes 2320/3936
+genes 2336/3936
+genes 2352/3936
+genes 2368/3936
+genes 2384/3936
+genes 2400/3936
+genes 2416/3936
+genes 2432/3936
+genes 2448/3936
+genes 2464/3936
+genes 2480/3936
+genes 2496/3936
+genes 2512/3936
+genes 2528/3936
+genes 2544/3936
+genes 2560/3936
+genes 2576/3936
+genes 2592/3936
+genes 2608/3936
+genes 2624/3936
+genes 2640/3936
+genes 2656/3936
+genes 2672/3936
+genes 2688/3936
+genes 2704/3936
+genes 2720/3936
+genes 2736/3936
+genes 2752/3936
+genes 2768/3936
+genes 2784/3936
+genes 2800/3936
+genes 2816/3936
+genes 2832/3936
+genes 2848/3936
+genes 2864/3936
+genes 2880/3936
+genes 2896/3936
+genes 2912/3936
+genes 2928/3936
+genes 2944/3936
+genes 2960/3936
+genes 2976/3936
+genes 2992/3936
+genes 3008/3936
+genes 3024/3936
+genes 3040/3936
+genes 3056/3936
+genes 3072/3936
+genes 3088/3936
+genes 3104/3936
+genes 3120/3936
+genes 3136/3936
+genes 3152/3936
+genes 3168/3936
+genes 3184/3936
+genes 3200/3936
+genes 3216/3936
+genes 3232/3936
+genes 3248/3936
+genes 3264/3936
+genes 3280/3936
+genes 3296/3936
+genes 3312/3936
+genes 3328/3936
+genes 3344/3936
+genes 3360/3936
+genes 3376/3936
+genes 3392/3936
+genes 3408/3936
+genes 3424/3936
+genes 3440/3936
+genes 3456/3936
+genes 3472/3936
+genes 3488/3936
+genes 3504/3936
+genes 3520/3936
+genes 3536/3936
+genes 3552/3936
+genes 3568/3936
+genes 3584/3936
+genes 3600/3936
+genes 3616/3936
+genes 3632/3936
+genes 3648/3936
+genes 3664/3936
+genes 3680/3936
+genes 3696/3936
+genes 3712/3936
+genes 3728/3936
+genes 3744/3936
+genes 3760/3936
+genes 3776/3936
+genes 3792/3936
+genes 3808/3936
+genes 3824/3936
+genes 3840/3936
+genes 3856/3936
+genes 3872/3936
+genes 3888/3936
+genes 3904/3936
+genes 3920/3936
+genes 3936/3936
+Saved experiments/activity_baseline/runs/strong_penalty_20261130/ap_0.3/wald.pt; 0 finite scores
+Traceback (most recent call last):
+  File "/n/scratch/users/y/yuz087/projects/SB200_Final/experiments/activity_matrix/edge_evaluation.py", line 91, in <module>
+    main()
+  File "/n/scratch/users/y/yuz087/projects/SB200_Final/experiments/activity_matrix/edge_evaluation.py", line 87, in main
+    print(json.dumps(evaluate(args.checkpoint, args.part, args.wald), indent=2))
+  File "/n/scratch/users/y/yuz087/projects/SB200_Final/experiments/activity_matrix/edge_evaluation.py", line 51, in evaluate
+    raise ValueError('No held-out edges have a score')
+ValueError: No held-out edges have a score

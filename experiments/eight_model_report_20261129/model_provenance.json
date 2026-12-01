@@ -1,0 +1,42 @@
+{
+  "DESeq2": {
+    "checkpoint": "results/deseq2.csv",
+    "size_factor": "external DESeq2 workflow"
+  },
+  "TF only total": {
+    "checkpoint": "results/grn_tf_only_total.pt",
+    "size_factor": "total"
+  },
+  "TF only total Wald": {
+    "checkpoint": "results/grn_tf_only_total.pt",
+    "size_factor": "total"
+  },
+  "TF only + global prior": {
+    "checkpoint": "results/grn_tf_on_global_total_rank3.pt",
+    "size_factor": "total",
+    "program_rank": 3
+  },
+  "TF on global total Wald": {
+    "checkpoint": "results/grn_tf_on_global_total_rank3.pt",
+    "size_factor": "total",
+    "program_rank": 3
+  },
+  "TF only + G prior Wald": {
+    "checkpoint": "experiments/tf_only_g_prior/runs/scalar_prior_20261129/split_m0.000_f1e-02.pt",
+    "size_factor": "ratio",
+    "margin": 0.0,
+    "prior_fraction": 0.01
+  },
+  "A (KD=0) + prior": {
+    "checkpoint": "experiments/activity_matrix/runs/margin_sweep_20261129/split_kd_zero_m0.005_f1e-06.pt",
+    "size_factor": "ratio",
+    "margin": 0.005,
+    "prior_fraction": 1e-06
+  },
+  "A (free) + prior": {
+    "checkpoint": "experiments/activity_matrix/runs/margin_sweep_20261129/split_free_m0.050_f1e-02.pt",
+    "size_factor": "ratio",
+    "margin": 0.05,
+    "prior_fraction": 0.01
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "checkpoint": "experiments/activity_baseline/runs/sweep_local_20261130/task_10/model.pt",
+  "part": "validation",
+  "positives": 682,
+  "candidates": 728599,
+  "scorable_candidates": 728599,
+  "scorable_positives": 682,
+  "metrics": {
+    "G": {
+      "average_precision": 0.0010336290886843718,
+      "auroc": 0.5326864179114682,
+      "predictions": 5000,
+      "known_hits": 5,
+      "precision_top_5000": 0.001,
+      "recall_top_5000": 0.007331378299120235,
+      "sign_accuracy_top_5000": 0.6
+    }
+  },
+  "prior_fraction": 0.0,
+  "margin": 0.0,
+  "model": "tf_only",
+  "activity_mode": "kd_zero",
+  "average_precision": 0.0010336290886843718,
+  "auroc": 0.5326864179114682,
+  "predictions": 5000,
+  "known_hits": 5,
+  "precision_top_5000": 0.001,
+  "recall_top_5000": 0.007331378299120235,
+  "sign_accuracy_top_5000": 0.6
+}

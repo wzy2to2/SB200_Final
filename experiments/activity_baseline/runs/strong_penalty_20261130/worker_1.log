@@ -1,0 +1,4 @@
+14:51:27 start ap=1 GPU 1
+15:09:06 FAILED ap=1; see experiments/activity_baseline/runs/strong_penalty_20261130/ap_1/train.log
+15:09:06 start ap=10 GPU 1
+15:26:13 FAILED ap=10; see experiments/activity_baseline/runs/strong_penalty_20261130/ap_10/train.log

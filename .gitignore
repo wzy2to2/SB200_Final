@@ -11,3 +11,7 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 .DS_Store
+
+# Local backups and experiment checkpoints (large; metrics are kept in the CSV/JSON reports)
+.backup/
+experiments/**/*.pt

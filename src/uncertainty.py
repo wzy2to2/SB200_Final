@@ -30,6 +30,14 @@ about 5 guides of different strength, so
 writes results/grn_tf_only_wald_spacer.pt with cluster-robust (sandwich) SEs
 clustered by guide, p-values from t with (guides - 1) df, and z the normal
 quantile of that p, so ranking by |z| ranks by p.
+
+Models with cell-level activity (train.py --activity free / kd_zero /
+baseline) get conditional Wald scores instead (wald_conditional): the fitted
+activities A and sigma mixes W are held fixed, and each gene is a NB GLM in
+(P_kg, strain offset, depth slope, G_1g..G_Rg) with covariates A_ij. se and z
+refer to G (z = G / se; its sign is the sign of the edge weight). They ignore
+the uncertainty in A, W, dispersion, the unit-norm constraint on G and the G
+prior, so they are a ranking score: no p-values are written.
 """
 
 import argparse
@@ -60,6 +68,8 @@ def model_from_checkpoint(ckpt, device="cpu"):
         cell_group=p.get("cell_group"), group_offset=p.get("group_offset"),
         depth_slope="gamma" in p, guide=p.get("guide"), guide_tf=p.get("guide_tf"),
         guide_seen=p.get("guide_seen"),
+        activity=ckpt.get("config", {}).get("activity", "scalar"), pert=p.get("perturbations"),
+        directions=p.get("directions"), margin=ckpt.get("config", {}).get("margin", 0.0),
     )
     model.load_state_dict(p)
     return model.to(device)
@@ -182,6 +192,69 @@ def wald_tf_only(model, data, cells, cluster=None, chunk=2048):
     return effect, se, var_c.sqrt().T.cpu().numpy(), n_cl.long().cpu().numpy()
 
 
+@torch.no_grad()
+def wald_conditional(model, data, cells, chunk=16, min_eigenvalue=1e-6):
+    """Conditional Wald SE and z of G for a model with cell-level activity.
+
+    Holds A and W at their fitted values. Per gene, the design columns are
+    d log mu / d P_kg = W_ik / (W P)_ig, the strain dummies, log s_i (with a
+    depth slope) and the activities A_ij, mean-centred: the constant column
+    lies in the span of the P columns (sum_k P_kg W_ik / (W P)_ig = 1), so
+    centring leaves the G standard errors unchanged and only fixes the
+    conditioning when A is nearly constant across cells.
+    TFs whose activity is constant across the cells (e.g. no knockdown
+    cells, A = 0) are left out of the design and get NaN, as do genes whose
+    scaled information has relative smallest eigenvalue <= min_eigenvalue. Returns se, z (genes x TFs, float64 numpy) and
+    the per-gene relative smallest eigenvalue.
+    """
+    assert model.activity != "scalar", "use wald_tf_only for scalar activity"
+    x, log_s, keep, pert, strain = data.batch(cells)
+    rows = cells if model.cell_group is None else model.cell_group[cells]
+    W = model.W[rows]
+    P = model.loadings()
+    A = model.activities(cells)
+    G = model.G
+    alpha = (-model.log_theta).exp()
+    mu = model.log_mu(cells, log_s, pert, strain).exp()
+    cols = []
+    if model.beta is not None:
+        cols.append(torch.nn.functional.one_hot(strain, model.beta.shape[0])[:, 1:].to(A.dtype))
+    if model.gamma is not None:
+        cols.append(log_s.unsqueeze(1))
+    n_shared = sum(c.shape[1] for c in cols)
+    centred = A - A.mean(dim=0, keepdim=True)
+    varying = centred.abs().amax(dim=0) > 1e-8 * A.abs().amax().clamp(min=1e-30)
+    base = torch.cat(cols + [centred[:, varying]], dim=1)
+    n_tfs, n_genes = G.shape
+    n_nuisance = model.n_sigma + n_shared
+    se = torch.full((n_tfs, n_genes), float("nan"), dtype=torch.float64, device=A.device)
+    smallest = torch.full((n_genes,), float("nan"), dtype=torch.float64, device=A.device)
+    for start in range(0, n_genes, chunk):
+        stop = min(start + chunk, n_genes)
+        wp = W @ P[:, start:stop]
+        weights = mu[:, start:stop] / (1 + mu[:, start:stop] * alpha[start:stop]) * keep[:, start:stop]
+        loadings = W.unsqueeze(0) / (wp.T.unsqueeze(2) + model.eps)   # (genes, cells, K)
+        design = torch.cat([loadings, base.unsqueeze(0).expand(stop - start, -1, -1)], dim=2)
+        design = design * weights.T.sqrt().unsqueeze(2)
+        info = torch.bmm(design.transpose(1, 2), design).double()
+        diagonal = info.diagonal(dim1=1, dim2=2)
+        positive = (diagonal > 0).all(dim=1) & torch.isfinite(info).all(dim=(1, 2))
+        scales = diagonal.clamp(min=1e-300).sqrt()
+        scaled = info / scales.unsqueeze(1) / scales.unsqueeze(2)
+        for k in torch.nonzero(positive).flatten().tolist():
+            eig = torch.linalg.eigvalsh(scaled[k])
+            smallest[start + k] = eig[0] / eig[-1]
+            if eig[0] <= min_eigenvalue * eig[-1]:
+                continue
+            chol, status = torch.linalg.cholesky_ex(scaled[k])
+            if int(status) != 0:
+                continue
+            variance = torch.cholesky_inverse(chol).diagonal() / scales[k].square()
+            se[varying, start + k] = variance[n_nuisance:].sqrt()
+    z = G.double() / se
+    return se.T.cpu().numpy(), z.T.cpu().numpy(), smallest.cpu().numpy()
+
+
 def wald_tf_only_bruteforce(model, data, cells, genes, cluster=None):
     """Same SEs by building and inverting each gene's full information matrix.
     For checking the closed form on a few genes. With `cluster`, returns the
@@ -247,6 +320,8 @@ def main():
     parser.add_argument("--cluster_key", default=None,
                         help="obs column to cluster by (e.g. spacer): cluster-robust SEs, written to "
                              "<checkpoint>_wald_<key>.pt with p-values from t with (clusters - 1) df")
+    parser.add_argument("--chunk", type=int, default=16,
+                        help="genes per batch for the conditional Wald of cell-level activity models")
     parser.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
     args = parser.parse_args()
     suffix = f"_wald_{args.cluster_key}.pt" if args.cluster_key else "_wald.pt"
@@ -269,6 +344,19 @@ def main():
         "checkpoint was fitted on different cells"
     model = model_from_checkpoint(ckpt, args.device)
     cells = torch.as_tensor(ckpt["train_cells"], device=args.device)
+    if model.activity != "scalar":
+        assert cluster is None, "--cluster_key is only implemented for scalar activity"
+        torch.backends.cuda.matmul.allow_tf32 = False
+        se, z, smallest = wald_conditional(model, data, cells, chunk=args.chunk)
+        print(f"conditional Wald ({model.activity} activity): {int(np.isfinite(se).sum()):,} scored pairs; "
+              f"genes with a usable information matrix {int(np.isfinite(se).any(1).sum())}/{data.n_genes}")
+        torch.save({"se": se.astype(np.float32), "z": z.astype(np.float32),
+                    "min_relative_eigenvalue": smallest.astype(np.float32),
+                    "gene_names": ckpt["gene_names"], "regulator_names": ckpt["regulator_names"],
+                    "source": str(args.checkpoint), "method": "conditional",
+                    "description": "conditional on fitted A and W; z = G / se; ranking score, no p-values"}, out)
+        print(f"wrote {out}")
+        return
 
     if cluster is None:
         effect, se = wald_tf_only(model, data, cells)

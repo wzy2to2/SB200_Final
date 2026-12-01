@@ -1,0 +1,261 @@
+regulator,target,signed_score,function,predicted_sign,is_dual,direction_correct,model,scope
+pdhr,acef,1.9760025837590007,-1,1,False,False,DESeq2,full
+mraz,murd,1.949237984466176,-1,1,False,False,DESeq2,full
+pdhr,acee,1.93020591296098,-1,1,False,False,DESeq2,full
+fadr,fadl,1.8911003511757576,-1,1,False,False,DESeq2,full
+mraz,mray,1.6651988659914954,-1,1,False,False,DESeq2,full
+mpra,emra,1.5738145333684357,-1,1,False,False,DESeq2,full
+hns,fima,-1.506636297330885,1,-1,False,False,DESeq2,full
+mraz,ftsw,1.4973178793807231,-1,1,False,False,DESeq2,full
+argr,dps,1.45441159243379,-1,1,False,False,DESeq2,full
+mraz,murf,1.3918676456563963,-1,1,False,False,DESeq2,full
+lexa,dinf,1.3854625170124684,-1,1,False,False,DESeq2,full
+beti,beta,1.3126962346560525,-1,1,False,False,DESeq2,full
+beti,betb,1.2759263917427055,-1,1,False,False,DESeq2,full
+mazf,mazg,1.2736246084700689,-1,1,False,False,DESeq2,full
+mraz,ftsi,1.252140949348605,-1,1,False,False,DESeq2,full
+hipb,hipa,1.2480589243082667,-1,1,False,False,DESeq2,full
+mraz,ddlb,1.2255522110884538,-1,1,False,False,DESeq2,full
+mpra,emrb,1.1661965494299364,-1,1,False,False,DESeq2,full
+iscr,iscs,1.1598399714461505,-1,1,False,False,DESeq2,full
+ihfa,psts,-1.133832537893265,1,-1,False,False,DESeq2,full
+iscr,iscu,1.1271744512338429,-1,1,False,False,DESeq2,full
+maze,mazg,1.1173818989242323,-1,1,False,False,DESeq2,full
+ihfb,psts,-1.094909724555694,1,-1,False,False,DESeq2,full
+pdhr,fade,-1.058715455369721,1,-1,False,False,DESeq2,full
+iscr,isca,0.9654461465357176,-1,1,False,False,DESeq2,full
+ihfa,glnq,-0.9290255930197628,1,-1,False,False,DESeq2,full
+lrp,dadx,0.911663173676186,-1,1,False,False,DESeq2,full
+mraz,ftsz,0.8901482495224887,-1,1,False,False,DESeq2,full
+ihfa,prox,-0.8805598011655809,1,-1,False,False,DESeq2,full
+mraz,rsmh,0.8459904174669846,-1,1,False,False,DESeq2,full
+ihfa,prov,-0.8067911147820073,1,-1,False,False,DESeq2,full
+nemr,nema,0.804895798667898,-1,1,False,False,DESeq2,full
+mraz,mure,0.8048106757396005,-1,1,False,False,DESeq2,full
+mraz,ftsq,0.7205005415040295,-1,1,False,False,DESeq2,full
+ihfb,pstb,-0.6733800074941194,1,-1,False,False,DESeq2,full
+frmr,frma,0.6614004477068601,-1,1,False,False,DESeq2,full
+ihfa,pstc,-0.6527832115162101,1,-1,False,False,DESeq2,full
+crp,gcvp,-0.6469236032283964,1,-1,False,False,DESeq2,full
+crp,gcvt,-0.6466638676039705,1,-1,False,False,DESeq2,full
+ihfb,psta,-0.6365083553261032,1,-1,False,False,DESeq2,full
+pdhr,lpd,0.6324105474145366,-1,1,False,False,DESeq2,full
+ihfa,fimb,-0.6314189527571368,1,-1,False,False,DESeq2,full
+arca,cara,-0.6306610880771522,1,-1,False,False,DESeq2,full
+pdhr,ppsr,-0.6238277684640129,1,-1,False,False,DESeq2,full
+fis,dusb,0.6223282707146766,-1,1,False,False,DESeq2,full
+ihfb,pstc,-0.6218102013754369,1,-1,False,False,DESeq2,full
+mraz,ftsa,0.6120502724139467,-1,1,False,False,DESeq2,full
+arca,cyoa,0.6068992028338278,-1,1,False,False,DESeq2,full
+lrp,tdh,-0.5968770288179063,1,-1,False,False,DESeq2,full
+ihfa,psta,-0.5883649888033629,1,-1,False,False,DESeq2,full
+ihfa,glta,-0.5881957572985909,1,-1,False,False,DESeq2,full
+crp,ugpc,-0.5802776266058158,1,-1,False,False,DESeq2,full
+crp,glgc,-0.570345506017293,1,-1,False,False,DESeq2,full
+crp,glga,-0.5645536902945308,1,-1,False,False,DESeq2,full
+ihfa,prow,-0.5502985174544242,1,-1,False,False,DESeq2,full
+frmr,frmb,0.5470867589607881,-1,1,False,False,DESeq2,full
+ihfa,pstb,-0.5447462559398496,1,-1,False,False,DESeq2,full
+arca,cyod,0.507850014638513,-1,1,False,False,DESeq2,full
+arca,cyoc,0.5028508647714949,-1,1,False,False,DESeq2,full
+arca,cyob,0.4960650062050369,-1,1,False,False,DESeq2,full
+crp,gcvh,-0.4921065694973697,1,-1,False,False,DESeq2,full
+arca,cyoe,0.4867793528228714,-1,1,False,False,DESeq2,full
+crp,rseb,-0.4856238119976923,1,-1,False,False,DESeq2,full
+crp,guab,-0.4691596687325053,1,-1,False,False,DESeq2,full
+fur,gspi,3.208916664123535,-1,1,False,False,TF only total,full
+fur,gspj,3.1835572719573975,-1,1,False,False,TF only total,full
+exur,lgor,3.166414260864258,-1,1,False,False,TF only total,full
+uxur,lgod,3.015230178833008,-1,1,False,False,TF only total,full
+cra,prpd,2.8369295597076416,-1,1,False,False,TF only total,full
+cra,prpc,2.7342529296875,-1,1,False,False,TF only total,full
+cra,sgrt,2.7256314754486084,-1,1,False,False,TF only total,full
+argr,euts,-2.6863198280334473,1,-1,False,False,TF only total,full
+phop,safa,2.6741766929626465,-1,1,False,False,TF only total,full
+cra,prpb,2.5858359336853027,-1,1,False,False,TF only total,full
+pdhr,acee,56.519935607910156,-1,1,False,False,TF only total Wald,full
+pdhr,acef,42.589698791503906,-1,1,False,False,TF only total Wald,full
+iscr,iscs,30.05584716796875,-1,1,False,False,TF only total Wald,full
+fadr,fadl,29.910736083984375,-1,1,False,False,TF only total Wald,full
+iscr,iscu,23.26740264892578,-1,1,False,False,TF only total Wald,full
+iscr,isca,22.83863639831543,-1,1,False,False,TF only total Wald,full
+pdhr,lpd,21.65705680847168,-1,1,False,False,TF only total Wald,full
+arca,cyoa,17.424335479736328,-1,1,False,False,TF only total Wald,full
+fis,dusb,17.04865264892578,-1,1,False,False,TF only total Wald,full
+lrp,oppa,15.854063987731934,-1,1,False,False,TF only total Wald,full
+arca,cyob,14.937420845031738,-1,1,False,False,TF only total Wald,full
+lrp,tdh,-13.754765510559082,1,-1,False,False,TF only total Wald,full
+ihfa,psts,-12.555032730102539,1,-1,False,False,TF only total Wald,full
+crp,guab,-11.989668846130371,1,-1,False,False,TF only total Wald,full
+ihfb,psts,-11.183178901672363,1,-1,False,False,TF only total Wald,full
+arca,fadl,10.843592643737793,-1,1,False,False,TF only total Wald,full
+arca,cyoc,10.619034767150879,-1,1,False,False,TF only total Wald,full
+mpra,emra,10.535911560058594,-1,1,False,False,TF only total Wald,full
+arca,cyoe,10.155306816101074,-1,1,False,False,TF only total Wald,full
+lrp,dtpa,10.109519958496094,-1,1,False,False,TF only total Wald,full
+ihfa,glta,-9.37930965423584,1,-1,False,False,TF only total Wald,full
+lrp,dadx,9.08218002319336,-1,1,False,False,TF only total Wald,full
+frmr,frma,8.87580394744873,-1,1,False,False,TF only total Wald,full
+crp,guaa,-8.853912353515625,1,-1,False,False,TF only total Wald,full
+lrp,oppb,8.6849365234375,-1,1,False,False,TF only total Wald,full
+fur,oppa,8.63106918334961,-1,1,False,False,TF only total Wald,full
+crp,gcvt,-8.118380546569824,1,-1,False,False,TF only total Wald,full
+arca,cara,-8.071167945861816,1,-1,False,False,TF only total Wald,full
+arca,cyod,7.8034443855285645,-1,1,False,False,TF only total Wald,full
+beti,betb,7.577016353607178,-1,1,False,False,TF only total Wald,full
+lrp,oppd,7.5030341148376465,-1,1,False,False,TF only total Wald,full
+lrp,oppc,7.33206844329834,-1,1,False,False,TF only total Wald,full
+fur,oppd,6.994940280914307,-1,1,False,False,TF only total Wald,full
+mazf,mazg,6.904173374176025,-1,1,False,False,TF only total Wald,full
+lexa,dinf,6.61275577545166,-1,1,False,False,TF only total Wald,full
+ihfb,pstb,-6.547938346862793,1,-1,False,False,TF only total Wald,full
+maze,mazg,6.469912052154541,-1,1,False,False,TF only total Wald,full
+crp,gcvp,-6.466736316680908,1,-1,False,False,TF only total Wald,full
+ihfb,glta,-6.454735279083252,1,-1,False,False,TF only total Wald,full
+hipb,hipa,6.248717784881592,-1,1,False,False,TF only total Wald,full
+fur,oppc,6.152623653411865,-1,1,False,False,TF only total Wald,full
+fur,succ,-6.041889667510986,1,-1,False,False,TF only total Wald,full
+beti,beta,5.817892074584961,-1,1,False,False,TF only total Wald,full
+lrp,oppf,5.7434258460998535,-1,1,False,False,TF only total Wald,full
+ihfa,pstb,-5.587274551391602,1,-1,False,False,TF only total Wald,full
+ihfa,prox,-5.5800042152404785,1,-1,False,False,TF only total Wald,full
+maze,mazf,5.522007942199707,-1,1,False,False,TF only total Wald,full
+mpra,emrb,5.455295562744141,-1,1,False,False,TF only total Wald,full
+crp,infb,5.4283976554870605,-1,1,False,False,TF only total Wald,full
+ihfa,yjbe,-5.422114849090576,1,-1,False,False,TF only total Wald,full
+frmr,frmb,5.382070064544678,-1,1,False,False,TF only total Wald,full
+fis,guab,5.323624610900879,-1,1,False,False,TF only total Wald,full
+ihfa,pstc,-5.236278057098389,1,-1,False,False,TF only total Wald,full
+dinj,yafq,5.1018195152282715,-1,1,False,False,TF only total Wald,full
+fur,oppb,5.024747848510742,-1,1,False,False,TF only total Wald,full
+ihfa,prov,-4.824805736541748,1,-1,False,False,TF only total Wald,full
+nemr,nema,4.8215861320495605,-1,1,False,False,TF only total Wald,full
+crp,glga,-4.7696533203125,1,-1,False,False,TF only total Wald,full
+cytr,ppia,4.712743759155273,-1,1,False,False,TF only total Wald,full
+ihfb,pstc,-4.682255744934082,1,-1,False,False,TF only total Wald,full
+ihfa,psta,-4.598278999328613,1,-1,False,False,TF only total Wald,full
+crp,glgc,-4.548944473266602,1,-1,False,False,TF only total Wald,full
+ihfb,psta,-4.526088714599609,1,-1,False,False,TF only total Wald,full
+fur,gspj,3.2197535037994385,-1,1,False,False,TF only + global prior,full
+exur,lgor,3.216096878051758,-1,1,False,False,TF only + global prior,full
+fur,gspi,3.1521387100219727,-1,1,False,False,TF only + global prior,full
+uxur,lgod,3.0579986572265625,-1,1,False,False,TF only + global prior,full
+cra,prpd,2.7908544540405273,-1,1,False,False,TF only + global prior,full
+cra,sgrt,2.759888172149658,-1,1,False,False,TF only + global prior,full
+cra,prpc,2.7547874450683594,-1,1,False,False,TF only + global prior,full
+phop,safa,2.657625675201416,-1,1,False,False,TF only + global prior,full
+cra,prpb,2.6435139179229736,-1,1,False,False,TF only + global prior,full
+pdhr,acee,50.96575164794922,-1,1,False,False,TF on global total Wald,full
+pdhr,acef,38.3951530456543,-1,1,False,False,TF on global total Wald,full
+iscr,iscs,28.794862747192383,-1,1,False,False,TF on global total Wald,full
+fadr,fadl,28.141756057739258,-1,1,False,False,TF on global total Wald,full
+iscr,iscu,21.474695205688477,-1,1,False,False,TF on global total Wald,full
+iscr,isca,20.68134307861328,-1,1,False,False,TF on global total Wald,full
+fis,dusb,19.62969398498535,-1,1,False,False,TF on global total Wald,full
+arca,cyoa,17.31797218322754,-1,1,False,False,TF on global total Wald,full
+pdhr,lpd,15.912713050842285,-1,1,False,False,TF on global total Wald,full
+arca,cyob,15.22720718383789,-1,1,False,False,TF on global total Wald,full
+crp,guab,-12.322741508483887,1,-1,False,False,TF on global total Wald,full
+ihfa,psts,-11.980904579162598,1,-1,False,False,TF on global total Wald,full
+lrp,tdh,-11.756332397460938,1,-1,False,False,TF on global total Wald,full
+lrp,oppa,11.044706344604492,-1,1,False,False,TF on global total Wald,full
+arca,cyoc,10.92124080657959,-1,1,False,False,TF on global total Wald,full
+arca,fadl,10.553879737854004,-1,1,False,False,TF on global total Wald,full
+lrp,dtpa,10.476272583007812,-1,1,False,False,TF on global total Wald,full
+ihfb,psts,-10.240669250488281,1,-1,False,False,TF on global total Wald,full
+arca,cyoe,10.23625659942627,-1,1,False,False,TF on global total Wald,full
+mpra,emra,9.9636869430542,-1,1,False,False,TF on global total Wald,full
+frmr,frma,9.531524658203125,-1,1,False,False,TF on global total Wald,full
+crp,guaa,-8.675858497619629,1,-1,False,False,TF on global total Wald,full
+fur,oppa,8.466409683227539,-1,1,False,False,TF on global total Wald,full
+lrp,dadx,8.198099136352539,-1,1,False,False,TF on global total Wald,full
+arca,cara,-8.165458679199219,1,-1,False,False,TF on global total Wald,full
+arca,cyod,7.975104808807373,-1,1,False,False,TF on global total Wald,full
+beti,betb,7.4430036544799805,-1,1,False,False,TF on global total Wald,full
+ihfb,glta,-7.334537506103516,1,-1,False,False,TF on global total Wald,full
+lexa,dinf,7.286402225494385,-1,1,False,False,TF on global total Wald,full
+ihfa,glta,-7.13596248626709,1,-1,False,False,TF on global total Wald,full
+fur,oppd,7.05523157119751,-1,1,False,False,TF on global total Wald,full
+fur,succ,-6.950605392456055,1,-1,False,False,TF on global total Wald,full
+ihfb,pstb,-6.886544227600098,1,-1,False,False,TF on global total Wald,full
+mazf,mazg,6.780374526977539,-1,1,False,False,TF on global total Wald,full
+lrp,oppb,6.383166790008545,-1,1,False,False,TF on global total Wald,full
+ihfa,pstb,-6.329251766204834,1,-1,False,False,TF on global total Wald,full
+maze,mazg,6.300808906555176,-1,1,False,False,TF on global total Wald,full
+fur,oppc,5.998937129974365,-1,1,False,False,TF on global total Wald,full
+beti,beta,5.981372356414795,-1,1,False,False,TF on global total Wald,full
+hipb,hipa,5.840612888336182,-1,1,False,False,TF on global total Wald,full
+frmr,frmb,5.759809494018555,-1,1,False,False,TF on global total Wald,full
+maze,mazf,5.336058139801025,-1,1,False,False,TF on global total Wald,full
+fur,oppb,5.257463455200195,-1,1,False,False,TF on global total Wald,full
+mpra,emrb,5.236629486083984,-1,1,False,False,TF on global total Wald,full
+lrp,oppd,5.143247127532959,-1,1,False,False,TF on global total Wald,full
+dinj,yafq,5.123036861419678,-1,1,False,False,TF on global total Wald,full
+fur,sucb,-5.096817970275879,1,-1,False,False,TF on global total Wald,full
+ihfa,pstc,-4.898743629455566,1,-1,False,False,TF on global total Wald,full
+nemr,nema,4.834097862243652,-1,1,False,False,TF on global total Wald,full
+fur,suca,-4.830572128295898,1,-1,False,False,TF on global total Wald,full
+lrp,oppc,4.805873394012451,-1,1,False,False,TF on global total Wald,full
+ihfa,psta,-4.738310813903809,1,-1,False,False,TF on global total Wald,full
+fis,guab,4.734184265136719,-1,1,False,False,TF on global total Wald,full
+cytr,ppia,4.6123785972595215,-1,1,False,False,TF on global total Wald,full
+ihfb,psta,-4.591850280761719,1,-1,False,False,TF on global total Wald,full
+argr,dps,4.5437774658203125,-1,1,False,False,TF on global total Wald,full
+ihfb,pstc,-4.4276933670043945,1,-1,False,False,TF on global total Wald,full
+mraz,ftsz,4.225062847137451,-1,1,False,False,TF on global total Wald,full
+fis,quea,-4.1949310302734375,1,-1,False,False,TF on global total Wald,full
+marr,mara,4.0820770263671875,-1,1,False,False,TF on global total Wald,full
+mraz,mray,4.008493423461914,-1,1,False,False,TF on global total Wald,full
+rele,relb,3.9825994968414307,-1,1,False,False,TF on global total Wald,full
+ihfa,yjbe,-3.8768396377563477,1,-1,False,False,TF on global total Wald,full
+arca,ndh,3.7776451110839844,-1,1,False,False,TF on global total Wald,full
+argp,lysa,-3.7529265880584717,1,-1,False,False,TF on global total Wald,full
+mraz,murd,3.7257449626922607,-1,1,False,False,TF on global total Wald,full
+mraz,ddlb,3.6450655460357666,-1,1,False,False,TF on global total Wald,full
+paax,paay,3.604191541671753,-1,1,False,False,TF on global total Wald,full
+lrp,oppf,3.4762887954711914,-1,1,False,False,TF on global total Wald,full
+mraz,ftsi,3.439149856567383,-1,1,False,False,TF on global total Wald,full
+ihfb,psts,-9.3576573440792,1,-1,False,False,TF only + G prior Wald,full
+lrp,dadx,8.568325797371212,-1,1,False,False,TF only + G prior Wald,full
+fis,dusb,7.486049747556054,-1,1,False,False,TF only + G prior Wald,full
+arca,cara,-7.119584192702858,1,-1,False,False,TF only + G prior Wald,full
+beti,betb,7.113839414806069,-1,1,False,False,TF only + G prior Wald,full
+lrp,dtpa,6.866150194400195,-1,1,False,False,TF only + G prior Wald,full
+lrp,oppb,6.209850897656939,-1,1,False,False,TF only + G prior Wald,full
+ihfa,glta,-6.09472062837615,1,-1,False,False,TF only + G prior Wald,full
+crp,gcvt,-5.986153261933624,1,-1,False,False,TF only + G prior Wald,full
+arca,cyod,5.950180109437207,-1,1,False,False,TF only + G prior Wald,full
+beti,beta,5.534288757776502,-1,1,False,False,TF only + G prior Wald,full
+maze,mazf,5.507561923792613,-1,1,False,False,TF only + G prior Wald,full
+mpra,emrb,5.405636174794165,-1,1,False,False,TF only + G prior Wald,full
+frmr,frmb,5.076589476354305,-1,1,False,False,TF only + G prior Wald,full
+ihfa,prox,-4.907857335133978,1,-1,False,False,TF only + G prior Wald,full
+ihfa,yjbe,-4.79554784243301,1,-1,False,False,TF only + G prior Wald,full
+lrp,oppc,4.635317585589809,-1,1,False,False,TF only + G prior Wald,full
+cytr,ppia,4.356050380536713,-1,1,False,False,TF only + G prior Wald,full
+lrp,oppf,4.338021649331125,-1,1,False,False,TF only + G prior Wald,full
+ihfa,prov,-4.272802074562215,1,-1,False,False,TF only + G prior Wald,full
+ihfb,pstc,-4.0660331393621085,1,-1,False,False,TF only + G prior Wald,full
+ihfb,psta,-4.032749302106558,1,-1,False,False,TF only + G prior Wald,full
+rele,relb,4.029966603397436,-1,1,False,False,TF only + G prior Wald,full
+marr,mara,4.027138522932457,-1,1,False,False,TF only + G prior Wald,full
+ihfa,glnq,-3.973118409048239,1,-1,False,False,TF only + G prior Wald,full
+mraz,murd,3.80574118686461,-1,1,False,False,TF only + G prior Wald,full
+mraz,ddlb,3.7986924241106177,-1,1,False,False,TF only + G prior Wald,full
+nac,ydil,-0.09574324637651443,1,-1,False,False,A (KD=0) + prior,full
+phob,phng,-0.07518570125102997,1,-1,False,False,A (KD=0) + prior,full
+ihfa,yiam,-0.0726112648844719,1,-1,False,False,A (KD=0) + prior,full
+rcsa,wza,-0.07189586013555527,1,-1,False,False,A (KD=0) + prior,full
+nac,yqek,-0.0714477077126503,1,-1,False,False,A (KD=0) + prior,full
+nac,rutb,-0.0707181841135025,1,-1,False,False,A (KD=0) + prior,full
+rcsb,dctr,-0.06928595900535583,1,-1,False,False,A (KD=0) + prior,full
+gadx,dctr,-0.06739965826272964,1,-1,False,False,A (KD=0) + prior,full
+pdhr,glce,0.06682800501585007,-1,1,False,False,A (KD=0) + prior,full
+beti,beta,1.3126962346560525,-1,1,False,False,DESeq2,holdout
+lrp,dtpa,10.109519958496094,-1,1,False,False,TF only total Wald,holdout
+ihfa,glta,-9.37930965423584,1,-1,False,False,TF only total Wald,holdout
+lrp,dadx,9.08218002319336,-1,1,False,False,TF only total Wald,holdout
+lrp,dtpa,10.476272583007812,-1,1,False,False,TF on global total Wald,holdout
+lrp,dadx,8.198099136352539,-1,1,False,False,TF on global total Wald,holdout
+ihfa,glta,-7.13596248626709,1,-1,False,False,TF on global total Wald,holdout
+lrp,dadx,8.568325797371212,-1,1,False,False,TF only + G prior Wald,holdout

@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GRN comparison and sign-accuracy audit</title><style>
+:root{color-scheme:light;--ink:#172536;--muted:#4a5b6b;--line:#d8e0e8;--accent:#155b8a;--panel:#f4f7fa}
+*{box-sizing:border-box}body{margin:0;font:16px/1.55 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:var(--ink);background:#fff}
+main{max-width:1550px;margin:0 auto;padding:30px 24px 60px}h1{font-size:30px;line-height:1.2;margin:0 0 12px}h2{font-size:23px;margin:32px 0 10px}h3{font-size:18px;margin:20px 0 8px}p{max-width:1050px;margin:8px 0 14px}.muted{color:var(--muted)}a{color:var(--accent)}
+.cards{display:flex;flex-wrap:wrap;gap:14px;margin:22px 0}.card{min-width:210px;flex:1;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px 18px}.card strong{display:block;font-size:26px;font-variant-numeric:tabular-nums}.card span{color:var(--muted);font-size:14px}.notice{border-left:4px solid var(--accent);background:#eef5fa;padding:14px 18px;margin:18px 0}.formula{font-size:18px;background:var(--panel);padding:16px;border-radius:6px;max-width:1150px}
+.table-scroll{width:100%;overflow-x:auto;border:1px solid var(--line);border-radius:7px;margin:12px 0;scrollbar-gutter:stable}.table-scroll:focus{outline:2px solid var(--accent)}table{border-collapse:collapse;width:100%;min-width:1250px;font-size:14px}th,td{padding:13px 12px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}thead th{background:#eaf0f5;white-space:nowrap}tbody tr:nth-child(even){background:#f7f9fb}tbody tr:hover{background:#eef5fa}tbody th{font-weight:600;min-width:235px}.numeric{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;font-family:ui-monospace,SFMono-Regular,Consolas,monospace;font-size:14px}.sign-cell span{display:block;font-family:system-ui,sans-serif;font-size:12px;color:var(--muted);margin-top:4px}.rank{width:45px}.note{font-size:14px;color:var(--muted)}button{font:inherit;font-weight:650;color:inherit;background:none;border:0;padding:0;cursor:pointer}button:hover{text-decoration:underline}code{font-size:13px;overflow-wrap:anywhere}details{border:1px solid var(--line);padding:12px 16px;border-radius:6px;margin:16px 0}summary{cursor:pointer;font-weight:650}.audit{min-width:850px}.definitions{min-width:900px;font-size:13px}.downloads{display:flex;gap:18px;flex-wrap:wrap}.rule{border-top:1px solid var(--line);padding-top:20px}
+@media(max-width:650px){main{padding:22px 12px}h1{font-size:25px}.card{min-width:140px}.formula{font-size:16px}}
+@media print{main{max-width:none;padding:0}body{font-size:10px}.table-scroll{overflow:visible;border:0}table{min-width:0;font-size:8px}.numeric{font-size:8px}th,td{padding:5px}tbody th{min-width:0}.sign-cell span{font-size:7px}.downloads,button::after{display:none}button{cursor:default}details{break-inside:avoid}.table-scroll{break-inside:avoid}@page{size:A3 landscape;margin:12mm}}
+</style></head><body><main>
+<h1>GRN comparison and sign-accuracy audit</h1>
+<p class="muted">Eight requested models. Numeric AUPRC and AUROC, explicit ranking scores, and recovered-edge direction counts. Generated 2026-11-29 23:22 EST.</p>
+<div class="cards"><div class="card"><strong>3,621</strong><span>Full-reference known edges</span></div>
+<div class="card"><strong>680</strong><span>Held-out test edges</span></div>
+<div class="card"><strong>16/16</strong><span>Sign-accuracy rows independently verified</span></div></div>
+<div class="notice"><strong>Sign accuracy uses recalled known edges as the denominator.</strong>
+The independent audit sorted predictions, joined their TF and target names to the reference, and counted matching directions. Every row matches <code>src/evaluate.py</code>; no numerical discrepancy was found.</div>
+<div class="formula">Sign accuracy = (correctly signed recalled edges + recalled dual edges) / all recalled known edges.</div>
+<p>A positive score predicts activation; a negative score predicts repression. Recalled edges are known edges found among the top-k predictions. Unknown predictions are excluded from the sign denominator. As in the original report, a dual edge (<code>function = 0</code>) counts as correct for either predicted sign. With no recalled edge, sign accuracy is N/A.</p>
+<p>For example, full-reference DESeq2 is <strong>402 / 466 = 86.27%</strong>; TF on global total Wald is <strong>546 / 616 = 88.64%</strong>. The full-reference A (KD=0) model is <strong>21 / 30 = 70.00%</strong>. A value can be low if some recalled directions are wrong; it can be 100% with only a few recalled edges.</p>
+<h2>1. Full reference network — top 5,000</h2>
+<p><strong>731,910 candidate pairs; 3,621 known edges.</strong> All TF–gene pairs except self-regulatory pairs are ranked. The exact-zero convention matches the original evaluation. Default order: descending AUPRC.</p>
+<p class="note">All values are shown directly. On narrow screens, scroll the table horizontally. Column headers can be clicked to sort; the Rank column retains the original AUPRC rank.</p>
+<div class="table-scroll" tabindex="0" aria-label="Scrollable comparison table"><table id="full-table"><thead><tr><th scope="col"><button type="button" data-column="0" title="Sort this column">Rank ↕</button></th><th scope="col"><button type="button" data-column="1" title="Sort this column">Model ↕</button></th><th scope="col"><button type="button" data-column="2" title="Sort this column">Ranking score ↕</button></th><th scope="col"><button type="button" data-column="3" title="Sort this column">AUPRC ↕</button></th><th scope="col"><button type="button" data-column="4" title="Sort this column">AUROC ↕</button></th><th scope="col"><button type="button" data-column="5" title="Sort this column">Precision @5,000 ↕</button></th><th scope="col"><button type="button" data-column="6" title="Sort this column">Recall @5,000 ↕</button></th><th scope="col"><button type="button" data-column="7" title="Sort this column">Sign accuracy ↕</button></th><th scope="col"><button type="button" data-column="8" title="Sort this column">Recalled known ↕</button></th><th scope="col"><button type="button" data-column="9" title="Sort this column">Wrong direction ↕</button></th><th scope="col"><button type="button" data-column="10" title="Sort this column">Dual recalled ↕</button></th></tr></thead><tbody><tr>
+<td class="rank">1</td><th scope="row">TF on global total Wald</th>
+<td><code>abs(z)</code></td>
+<td class="numeric" data-value="0.07206084657147918">0.072061</td>
+<td class="numeric" data-value="0.6281622440846417">0.628162</td>
+<td class="numeric" data-value="0.1232">12.32%</td>
+<td class="numeric" data-value="0.17011875172604252">17.01%</td>
+<td class="numeric sign-cell" data-value="0.8863636363636364"><strong>88.64%</strong><span>546/616 recalled edges</span></td>
+<td class="numeric" data-value="616">616</td>
+<td class="numeric" data-value="70">70</td>
+<td class="numeric" data-value="44">44</td></tr><tr>
+<td class="rank">2</td><th scope="row">TF only total Wald</th>
+<td><code>abs(z)</code></td>
+<td class="numeric" data-value="0.05665129164151321">0.056651</td>
+<td class="numeric" data-value="0.6306723540459703">0.630672</td>
+<td class="numeric" data-value="0.1126">11.26%</td>
+<td class="numeric" data-value="0.15548191107428888">15.55%</td>
+<td class="numeric sign-cell" data-value="0.8880994671403197"><strong>88.81%</strong><span>500/563 recalled edges</span></td>
+<td class="numeric" data-value="563">563</td>
+<td class="numeric" data-value="63">63</td>
+<td class="numeric" data-value="43">43</td></tr><tr>
+<td class="rank">3</td><th scope="row">TF only + G prior Wald</th>
+<td><code>abs(z)</code></td>
+<td class="numeric" data-value="0.05180393261273783">0.051804</td>
+<td class="numeric" data-value="0.5006266603085381">0.500627</td>
+<td class="numeric" data-value="0.1044">10.44%</td>
+<td class="numeric" data-value="0.14415907207953604">14.42%</td>
+<td class="numeric sign-cell" data-value="0.9482758620689655"><strong>94.83%</strong><span>495/522 recalled edges</span></td>
+<td class="numeric" data-value="522">522</td>
+<td class="numeric" data-value="27">27</td>
+<td class="numeric" data-value="46">46</td></tr><tr>
+<td class="rank">4</td><th scope="row">DESeq2</th>
+<td><code>abs(-log2FC)</code></td>
+<td class="numeric" data-value="0.04662611215422397">0.046626</td>
+<td class="numeric" data-value="0.5765524126179855">0.576552</td>
+<td class="numeric" data-value="0.0932">9.32%</td>
+<td class="numeric" data-value="0.12869373101353218">12.87%</td>
+<td class="numeric sign-cell" data-value="0.8626609442060086"><strong>86.27%</strong><span>402/466 recalled edges</span></td>
+<td class="numeric" data-value="466">466</td>
+<td class="numeric" data-value="64">64</td>
+<td class="numeric" data-value="38">38</td></tr><tr>
+<td class="rank">5</td><th scope="row">A (free) + prior</th>
+<td><code>abs(G)</code></td>
+<td class="numeric" data-value="0.020133649430963116">0.020134</td>
+<td class="numeric" data-value="0.7875195750967979">0.787520</td>
+<td class="numeric" data-value="0.001">0.10%</td>
+<td class="numeric" data-value="0.0013808340237503453">0.14%</td>
+<td class="numeric sign-cell" data-value="1.0"><strong>100.00%</strong><span>5/5 recalled edges</span></td>
+<td class="numeric" data-value="5">5</td>
+<td class="numeric" data-value="0">0</td>
+<td class="numeric" data-value="1">1</td></tr><tr>
+<td class="rank">6</td><th scope="row">TF only total</th>
+<td><code>abs(aG)</code></td>
+<td class="numeric" data-value="0.00951009818335166">0.009510</td>
+<td class="numeric" data-value="0.637282546171141">0.637283</td>
+<td class="numeric" data-value="0.0216">2.16%</td>
+<td class="numeric" data-value="0.029826014913007456">2.98%</td>
+<td class="numeric sign-cell" data-value="0.9074074074074074"><strong>90.74%</strong><span>98/108 recalled edges</span></td>
+<td class="numeric" data-value="108">108</td>
+<td class="numeric" data-value="10">10</td>
+<td class="numeric" data-value="0">0</td></tr><tr>
+<td class="rank">7</td><th scope="row">TF only + global prior</th>
+<td><code>abs(aG)</code></td>
+<td class="numeric" data-value="0.009142947129022819">0.009143</td>
+<td class="numeric" data-value="0.6335670225165146">0.633567</td>
+<td class="numeric" data-value="0.019">1.90%</td>
+<td class="numeric" data-value="0.02623584645125656">2.62%</td>
+<td class="numeric sign-cell" data-value="0.9052631578947369"><strong>90.53%</strong><span>86/95 recalled edges</span></td>
+<td class="numeric" data-value="95">95</td>
+<td class="numeric" data-value="9">9</td>
+<td class="numeric" data-value="0">0</td></tr><tr>
+<td class="rank">8</td><th scope="row">A (KD=0) + prior</th>
+<td><code>abs(G)</code></td>
+<td class="numeric" data-value="0.005525080754929332">0.005525</td>
+<td class="numeric" data-value="0.5255538053869334">0.525554</td>
+<td class="numeric" data-value="0.006">0.60%</td>
+<td class="numeric" data-value="0.008285004142502071">0.83%</td>
+<td class="numeric sign-cell" data-value="0.7"><strong>70.00%</strong><span>21/30 recalled edges</span></td>
+<td class="numeric" data-value="30">30</td>
+<td class="numeric" data-value="9">9</td>
+<td class="numeric" data-value="2">2</td></tr></tbody></table></div>
+<p class="note">Experimental G-prior models were trained on 2,025 edges that are included in this full reference, so these are descriptive scores rather than independent tests. The global-program model also has a history of reference-informed rank selection.</p>
+<h2>2. Held-out reference — top 1,000</h2>
+<p><strong>728,597 candidate pairs; 680 known test edges.</strong> Known prior/validation edges and dual edges are excluded from the candidate set. Self pairs and dcas9/tetr targets are excluded. All eight models use exactly this same candidate mask. Recall denominator: 680.</p>
+<div class="table-scroll" tabindex="0" aria-label="Scrollable comparison table"><table id="holdout-table"><thead><tr><th scope="col"><button type="button" data-column="0" title="Sort this column">Rank ↕</button></th><th scope="col"><button type="button" data-column="1" title="Sort this column">Model ↕</button></th><th scope="col"><button type="button" data-column="2" title="Sort this column">Ranking score ↕</button></th><th scope="col"><button type="button" data-column="3" title="Sort this column">AUPRC ↕</button></th><th scope="col"><button type="button" data-column="4" title="Sort this column">AUROC ↕</button></th><th scope="col"><button type="button" data-column="5" title="Sort this column">Precision @1,000 ↕</button></th><th scope="col"><button type="button" data-column="6" title="Sort this column">Recall @1,000 ↕</button></th><th scope="col"><button type="button" data-column="7" title="Sort this column">Sign accuracy ↕</button></th><th scope="col"><button type="button" data-column="8" title="Sort this column">Recalled known ↕</button></th><th scope="col"><button type="button" data-column="9" title="Sort this column">Wrong direction ↕</button></th><th scope="col"><button type="button" data-column="10" title="Sort this column">Dual recalled ↕</button></th></tr></thead><tbody><tr>
+<td class="rank">1</td><th scope="row">TF on global total Wald</th>
+<td><code>abs(z)</code></td>
+<td class="numeric" data-value="0.01902924004032154">0.019029</td>
+<td class="numeric" data-value="0.6132240917253899">0.613224</td>
+<td class="numeric" data-value="0.06">6.00%</td>
+<td class="numeric" data-value="0.08823529411764706">8.82%</td>
+<td class="numeric sign-cell" data-value="0.95"><strong>95.00%</strong><span>57/60 recalled edges</span></td>
+<td class="numeric" data-value="60">60</td>
+<td class="numeric" data-value="3">3</td>
+<td class="numeric" data-value="0">0</td></tr><tr>
+<td class="rank">2</td><th scope="row">TF only + G prior Wald</th>
+<td><code>abs(z)</code></td>
+<td class="numeric" data-value="0.015461913010918062">0.015462</td>
+<td class="numeric" data-value="0.6107930069435034">0.610793</td>
+<td class="numeric" data-value="0.047">4.70%</td>
+<td class="numeric" data-value="0.06911764705882353">6.91%</td>
+<td class="numeric sign-cell" data-value="0.9787234042553191"><strong>97.87%</strong><span>46/47 recalled edges</span></td>
+<td class="numeric" data-value="47">47</td>
+<td class="numeric" data-value="1">1</td>
+<td class="numeric" data-value="0">0</td></tr><tr>
+<td class="rank">3</td><th scope="row">TF only total Wald</th>
+<td><code>abs(z)</code></td>
+<td class="numeric" data-value="0.013989470939716928">0.013989</td>
+<td class="numeric" data-value="0.6217042662992687">0.621704</td>
+<td class="numeric" data-value="0.046">4.60%</td>
+<td class="numeric" data-value="0.06764705882352941">6.76%</td>
+<td class="numeric sign-cell" data-value="0.9347826086956522"><strong>93.48%</strong><span>43/46 recalled edges</span></td>
+<td class="numeric" data-value="46">46</td>
+<td class="numeric" data-value="3">3</td>
+<td class="numeric" data-value="0">0</td></tr><tr>
+<td class="rank">4</td><th scope="row">DESeq2</th>
+<td><code>abs(-log2FC)</code></td>
+<td class="numeric" data-value="0.01309569427029709">0.013096</td>
+<td class="numeric" data-value="0.5621123780353432">0.562112</td>
+<td class="numeric" data-value="0.041">4.10%</td>
+<td class="numeric" data-value="0.060294117647058824">6.03%</td>
+<td class="numeric sign-cell" data-value="0.975609756097561"><strong>97.56%</strong><span>40/41 recalled edges</span></td>
+<td class="numeric" data-value="41">41</td>
+<td class="numeric" data-value="1">1</td>
+<td class="numeric" data-value="0">0</td></tr><tr>
+<td class="rank">5</td><th scope="row">TF only total</th>
+<td><code>abs(aG)</code></td>
+<td class="numeric" data-value="0.0021769028973297215">0.002177</td>
+<td class="numeric" data-value="0.6320669094545281">0.632067</td>
+<td class="numeric" data-value="0.005">0.50%</td>
+<td class="numeric" data-value="0.007352941176470588">0.74%</td>
+<td class="numeric sign-cell" data-value="1.0"><strong>100.00%</strong><span>5/5 recalled edges</span></td>
+<td class="numeric" data-value="5">5</td>
+<td class="numeric" data-value="0">0</td>
+<td class="numeric" data-value="0">0</td></tr><tr>
+<td class="rank">6</td><th scope="row">TF only + global prior</th>
+<td><code>abs(aG)</code></td>
+<td class="numeric" data-value="0.002082311536459586">0.002082</td>
+<td class="numeric" data-value="0.6212499966665559">0.621250</td>
+<td class="numeric" data-value="0.003">0.30%</td>
+<td class="numeric" data-value="0.004411764705882353">0.44%</td>
+<td class="numeric sign-cell" data-value="1.0"><strong>100.00%</strong><span>3/3 recalled edges</span></td>
+<td class="numeric" data-value="3">3</td>
+<td class="numeric" data-value="0">0</td>
+<td class="numeric" data-value="0">0</td></tr><tr>
+<td class="rank">7</td><th scope="row">A (free) + prior</th>
+<td><code>abs(G)</code></td>
+<td class="numeric" data-value="0.0012478087852596017">0.001248</td>
+<td class="numeric" data-value="0.6076249875854464">0.607625</td>
+<td class="numeric" data-value="0.0">0.00%</td>
+<td class="numeric" data-value="0.0">0.00%</td>
+<td class="numeric sign-cell" data-value="-1"><strong>N/A</strong><span>No recalled reference edges</span></td>
+<td class="numeric" data-value="0">0</td>
+<td class="numeric" data-value="0">0</td>
+<td class="numeric" data-value="0">0</td></tr><tr>
+<td class="rank">8</td><th scope="row">A (KD=0) + prior</th>
+<td><code>abs(G)</code></td>
+<td class="numeric" data-value="0.001088879626943439">0.001089</td>
+<td class="numeric" data-value="0.5363787758930821">0.536379</td>
+<td class="numeric" data-value="0.002">0.20%</td>
+<td class="numeric" data-value="0.0029411764705882353">0.29%</td>
+<td class="numeric sign-cell" data-value="1.0"><strong>100.00%</strong><span>2/2 recalled edges</span></td>
+<td class="numeric" data-value="2">2</td>
+<td class="numeric" data-value="0">0</td>
+<td class="numeric" data-value="0">0</td></tr></tbody></table></div>
+<p class="note">A (free) has zero recalled edges in the top 1,000: sign accuracy is undefined, not 0% or 100%. A (KD=0) recalls two edges and signs both correctly. Test edges were inspected during earlier experiments; these comparisons are exploratory. All cells participated in model fitting.</p>
+<h2>Model definitions and scoring</h2>
+<p><code>abs(aG)</code> ranks exported knockdown effects. <code>abs(z)</code> ranks the original likelihood-based Wald statistic for those effects. <code>abs(G)</code> ranks the fitted unit-norm TF loading matrix. Wald scores in G-prior models omit prior and constraint contributions to uncertainty and are used as approximate rankings.</p>
+<p>The two global rows use the same total-count, rank-3 global-response checkpoint, once with effects and once with Wald scores. The three directional-prior rows use validation-selected checkpoints trained with partial priors. The scalar G-prior and cell-activity models use ratio size factors.</p>
+<div class="table-scroll"><table class="definitions"><thead><tr><th>Model</th><th>Settings</th><th>Checkpoint</th></tr></thead><tbody><tr><th scope="row">DESeq2</th><td>size_factor=external DESeq2 workflow</td><td><code>results/deseq2.csv</code></td></tr><tr><th scope="row">TF only total</th><td>size_factor=total</td><td><code>results/grn_tf_only_total.pt</code></td></tr><tr><th scope="row">TF only total Wald</th><td>size_factor=total</td><td><code>results/grn_tf_only_total.pt</code></td></tr><tr><th scope="row">TF only + global prior</th><td>size_factor=total; program_rank=3</td><td><code>results/grn_tf_on_global_total_rank3.pt</code></td></tr><tr><th scope="row">TF on global total Wald</th><td>size_factor=total; program_rank=3</td><td><code>results/grn_tf_on_global_total_rank3.pt</code></td></tr><tr><th scope="row">TF only + G prior Wald</th><td>size_factor=ratio; margin=0.0; prior_fraction=0.01</td><td><code>experiments/tf_only_g_prior/runs/scalar_prior_20261129/split_m0.000_f1e-02.pt</code></td></tr><tr><th scope="row">A (KD=0) + prior</th><td>size_factor=ratio; margin=0.005; prior_fraction=1e-06</td><td><code>experiments/activity_matrix/runs/margin_sweep_20261129/split_kd_zero_m0.005_f1e-06.pt</code></td></tr><tr><th scope="row">A (free) + prior</th><td>size_factor=ratio; margin=0.05; prior_fraction=0.01</td><td><code>experiments/activity_matrix/runs/margin_sweep_20261129/split_free_m0.050_f1e-02.pt</code></td></tr></tbody></table></div>
+<h2>Recovered-edge direction audit</h2>
+<p>The CSV contains every recovered edge used in the sign denominator, with predicted sign, reference sign, dual status and correctness. The preview below shows up to 20 wrong-direction edges for each evaluation scope.</p>
+<details><summary>Full-reference wrong-direction examples</summary><div class="table-scroll"><table class="audit"><thead><tr><th>Model</th><th>TF</th><th>Target</th><th>Predicted sign</th><th>Reference sign</th><th>Signed score</th></tr></thead><tbody><tr><td>DESeq2</td><td>pdhr</td><td>acef</td><td>+1</td><td>-1</td><td>1.976</td></tr><tr><td>DESeq2</td><td>mraz</td><td>murd</td><td>+1</td><td>-1</td><td>1.94924</td></tr><tr><td>DESeq2</td><td>pdhr</td><td>acee</td><td>+1</td><td>-1</td><td>1.93021</td></tr><tr><td>DESeq2</td><td>fadr</td><td>fadl</td><td>+1</td><td>-1</td><td>1.8911</td></tr><tr><td>DESeq2</td><td>mraz</td><td>mray</td><td>+1</td><td>-1</td><td>1.6652</td></tr><tr><td>DESeq2</td><td>mpra</td><td>emra</td><td>+1</td><td>-1</td><td>1.57381</td></tr><tr><td>DESeq2</td><td>hns</td><td>fima</td><td>-1</td><td>+1</td><td>-1.50664</td></tr><tr><td>DESeq2</td><td>mraz</td><td>ftsw</td><td>+1</td><td>-1</td><td>1.49732</td></tr><tr><td>DESeq2</td><td>argr</td><td>dps</td><td>+1</td><td>-1</td><td>1.45441</td></tr><tr><td>DESeq2</td><td>mraz</td><td>murf</td><td>+1</td><td>-1</td><td>1.39187</td></tr><tr><td>DESeq2</td><td>lexa</td><td>dinf</td><td>+1</td><td>-1</td><td>1.38546</td></tr><tr><td>DESeq2</td><td>beti</td><td>beta</td><td>+1</td><td>-1</td><td>1.3127</td></tr><tr><td>DESeq2</td><td>beti</td><td>betb</td><td>+1</td><td>-1</td><td>1.27593</td></tr><tr><td>DESeq2</td><td>mazf</td><td>mazg</td><td>+1</td><td>-1</td><td>1.27362</td></tr><tr><td>DESeq2</td><td>mraz</td><td>ftsi</td><td>+1</td><td>-1</td><td>1.25214</td></tr><tr><td>DESeq2</td><td>hipb</td><td>hipa</td><td>+1</td><td>-1</td><td>1.24806</td></tr><tr><td>DESeq2</td><td>mraz</td><td>ddlb</td><td>+1</td><td>-1</td><td>1.22555</td></tr><tr><td>DESeq2</td><td>mpra</td><td>emrb</td><td>+1</td><td>-1</td><td>1.1662</td></tr><tr><td>DESeq2</td><td>iscr</td><td>iscs</td><td>+1</td><td>-1</td><td>1.15984</td></tr><tr><td>DESeq2</td><td>ihfa</td><td>psts</td><td>-1</td><td>+1</td><td>-1.13383</td></tr></tbody></table></div></details>
+<details><summary>Held-out wrong-direction examples</summary><div class="table-scroll"><table class="audit"><thead><tr><th>Model</th><th>TF</th><th>Target</th><th>Predicted sign</th><th>Reference sign</th><th>Signed score</th></tr></thead><tbody><tr><td>DESeq2</td><td>beti</td><td>beta</td><td>+1</td><td>-1</td><td>1.3127</td></tr><tr><td>TF only total Wald</td><td>lrp</td><td>dtpa</td><td>+1</td><td>-1</td><td>10.1095</td></tr><tr><td>TF only total Wald</td><td>ihfa</td><td>glta</td><td>-1</td><td>+1</td><td>-9.37931</td></tr><tr><td>TF only total Wald</td><td>lrp</td><td>dadx</td><td>+1</td><td>-1</td><td>9.08218</td></tr><tr><td>TF on global total Wald</td><td>lrp</td><td>dtpa</td><td>+1</td><td>-1</td><td>10.4763</td></tr><tr><td>TF on global total Wald</td><td>lrp</td><td>dadx</td><td>+1</td><td>-1</td><td>8.1981</td></tr><tr><td>TF on global total Wald</td><td>ihfa</td><td>glta</td><td>-1</td><td>+1</td><td>-7.13596</td></tr><tr><td>TF only + G prior Wald</td><td>lrp</td><td>dadx</td><td>+1</td><td>-1</td><td>8.56833</td></tr></tbody></table></div></details>
+<h2>Downloads</h2><div class="downloads">
+<a href="full_network_top5000.csv" download>Full-reference metrics CSV</a>
+<a href="heldout_network_top1000.csv" download>Held-out metrics CSV</a>
+<a href="recovered_edge_direction_audit.csv" download>All recalled edges and direction checks</a>
+<a href="wrong_direction_edges.csv" download>Wrong-direction edges</a>
+<a href="model_provenance.json" download>Model settings and checkpoint paths</a></div>
+<p class="note rule">Metric definitions are preserved from the repository: AUPRC is average precision; precision is known hits / predictions; recall is known hits / eligible known reference edges; sign accuracy is calculated among recalled known edges only, with the original dual-edge convention. Numeric cells are never abbreviated or truncated.</p>
+</main><script>
+document.querySelectorAll('table[id] thead button').forEach(button=>{
+ button.addEventListener('click',()=>{
+  const table=button.closest('table'), index=Number(button.dataset.column), body=table.tBodies[0];
+  const descending=button.dataset.direction!=='desc';
+  table.querySelectorAll('thead button').forEach(b=>delete b.dataset.direction);
+  button.dataset.direction=descending?'desc':'asc';
+  const rows=Array.from(body.rows);
+  rows.sort((a,b)=>{
+   const ac=a.cells[index],bc=b.cells[index];
+   let av=ac.dataset.value,bv=bc.dataset.value;
+   if(av!==undefined&&bv!==undefined){return descending?Number(bv)-Number(av):Number(av)-Number(bv)}
+   return descending?bc.textContent.localeCompare(ac.textContent,undefined,{numeric:true}):ac.textContent.localeCompare(bc.textContent,undefined,{numeric:true});
+  });
+  rows.forEach(row=>body.appendChild(row));
+ });
+});
+</script></body></html>

@@ -1,0 +1,40 @@
+13:36:03 start task 0 GPU 0 ap=0 margin=0 fraction=0
+13:46:11 done task 0
+13:46:11 start task 2 GPU 0 ap=0 margin=0 fraction=1e-4
+13:55:24 done task 2
+13:55:24 start task 4 GPU 0 ap=0 margin=0.005 fraction=1e-6
+14:05:57 done task 4
+14:05:57 start task 6 GPU 0 ap=0 margin=0.005 fraction=1e-2
+14:15:20 done task 6
+14:15:20 start task 8 GPU 0 ap=0 margin=0.02 fraction=1e-4
+14:20:15 done task 8
+14:20:15 start task 10 GPU 0 ap=0.001 margin=0 fraction=0
+14:25:02 done task 10
+14:25:02 start task 12 GPU 0 ap=0.001 margin=0 fraction=1e-4
+14:29:44 done task 12
+14:29:44 start task 14 GPU 0 ap=0.001 margin=0.005 fraction=1e-6
+14:34:28 done task 14
+14:34:28 start task 16 GPU 0 ap=0.001 margin=0.005 fraction=1e-2
+14:39:11 done task 16
+14:39:11 start task 18 GPU 0 ap=0.001 margin=0.02 fraction=1e-4
+14:43:57 done task 18
+14:43:57 start task 20 GPU 0 ap=0.01 margin=0 fraction=0
+14:47:47 done task 20
+14:47:47 start task 22 GPU 0 ap=0.01 margin=0 fraction=1e-4
+14:51:22 done task 22
+14:51:22 start task 24 GPU 0 ap=0.01 margin=0.005 fraction=1e-6
+15:00:03 done task 24
+15:00:03 start task 26 GPU 0 ap=0.01 margin=0.005 fraction=1e-2
+15:06:23 done task 26
+15:06:23 start task 28 GPU 0 ap=0.01 margin=0.02 fraction=1e-4
+15:13:18 done task 28
+15:13:18 start task 30 GPU 0 ap=0.1 margin=0 fraction=0
+15:19:27 done task 30
+15:19:27 start task 32 GPU 0 ap=0.1 margin=0 fraction=1e-4
+15:23:53 done task 32
+15:23:53 start task 34 GPU 0 ap=0.1 margin=0.005 fraction=1e-6
+15:26:55 done task 34
+15:26:55 start task 36 GPU 0 ap=0.1 margin=0.005 fraction=1e-2
+15:30:34 done task 36
+15:30:34 start task 38 GPU 0 ap=0.1 margin=0.02 fraction=1e-4
+15:34:09 done task 38

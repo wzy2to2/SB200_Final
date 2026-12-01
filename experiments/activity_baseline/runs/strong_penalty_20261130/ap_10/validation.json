@@ -1,0 +1,39 @@
+{
+  "checkpoint": "experiments/activity_baseline/runs/strong_penalty_20261130/ap_10/model.pt",
+  "part": "validation",
+  "positives": 682,
+  "candidates": 728599,
+  "scorable_candidates": 727866,
+  "scorable_positives": 680,
+  "metrics": {
+    "G": {
+      "average_precision": 0.007227674804823229,
+      "auroc": 0.6150464733264097,
+      "predictions": 5000,
+      "known_hits": 48,
+      "precision_top_5000": 0.0096,
+      "recall_top_5000": 0.07038123167155426,
+      "sign_accuracy_top_5000": 0.8958333333333334
+    },
+    "conditional_z": {
+      "average_precision": 0.014220284002086955,
+      "auroc": 0.6008028847122474,
+      "predictions": 5000,
+      "known_hits": 100,
+      "precision_top_5000": 0.02,
+      "recall_top_5000": 0.1466275659824047,
+      "sign_accuracy_top_5000": 0.88
+    }
+  },
+  "prior_fraction": 0.0,
+  "margin": 0.0,
+  "model": "tf_only",
+  "activity_mode": "kd_zero",
+  "average_precision": 0.007227674804823229,
+  "auroc": 0.6150464733264097,
+  "predictions": 5000,
+  "known_hits": 48,
+  "precision_top_5000": 0.0096,
+  "recall_top_5000": 0.07038123167155426,
+  "sign_accuracy_top_5000": 0.8958333333333334
+}
