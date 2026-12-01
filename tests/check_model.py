@@ -18,7 +18,8 @@ from dispersion import estimate_dispersion  # noqa: E402
 from model import GRN, nb_log_prob, project_simplex_rows  # noqa: E402
 from train import _Stage, fit, initial_loadings, sigma_sets_from_csv  # noqa: E402
 from shrinkage import adaptive_shrinkage  # noqa: E402
-from uncertainty import bh_by_column, wald_tf_only, wald_tf_only_bruteforce  # noqa: E402
+from uncertainty import bh_by_column, wald_conditional, wald_tf_only, wald_tf_only_bruteforce  # noqa: E402
+from g_prior import prior_edges, signed_network, split_signed_edges  # noqa: E402
 
 
 def check_nb():
@@ -218,6 +219,133 @@ def check_wald(data, depth_slope=False):
           f"{' (with depth slope)' if depth_slope else ''}; BH")
 
 
+def _tf_only(data, disp, **kwargs):
+    P_scale, P_tilde = initial_loadings(data, None, 1)
+    has_cells = torch.bincount(data.pert[data.pert >= 0], minlength=data.n_regulators) > 0
+    return GRN(data.n_cells, data.n_genes, data.n_regulators, len(data.strain_names),
+               torch.as_tensor(np.log(disp["alpha"])), P_scale, P_tilde, a_mask=has_cells, **kwargs)
+
+
+def _load_scalar(m, scalar):
+    """Copy a scalar fit into a cell-level model. The scalar model folds
+    sum_j a_j G_jg into P (control cells carry no explicit TF term), so P is
+    divided by exp(a G) to give the same mu (up to the eps inside
+    log(W P + eps), so only genes with P well above eps are compared)."""
+    m.load_state_dict(scalar.state_dict(), strict=False)
+    with torch.no_grad():
+        m.P.mul_(torch.exp(-(scalar.a @ scalar.G)).unsqueeze(0))
+
+
+def _scalar_pattern(model, data):
+    """A_ij = a_j, 0 for each knockdown cell's own TF: the scalar model as a matrix."""
+    A = model.a.detach().unsqueeze(0).repeat(data.n_cells, 1)
+    kd = torch.nonzero(data.pert >= 0).flatten()
+    A[kd, data.pert[kd]] = 0
+    return A
+
+
+def check_activity_modes(data):
+    """Every activity mode reduces to the scalar model at the scalar pattern;
+    projections enforce the constraints; fits with a G prior run and lower it."""
+    disp = estimate_dispersion(data.counts, data.log_s, data.strain, data.is_control)
+    scalar = _tf_only(data, disp)
+    cells = torch.arange(data.n_cells)
+    fit(scalar, data, cells, [_Stage("joint", 150, {"P": .01, "a": .02, "G": .001, "beta": .01})],
+        lam_sigma=0.0, log_every=50)
+    x, log_s, keep, pert, strain = data.batch(cells)
+    with torch.no_grad():
+        scalar.a.mul_(0.1)  # keeps P exp(-a G) far above eps
+    genes = scalar.loadings()[0] > 1e-4
+    for mode in ("free", "kd_zero", "baseline"):
+        m = _tf_only(data, disp, activity=mode, pert=data.pert)
+        _load_scalar(m, scalar)
+        pattern = _scalar_pattern(scalar, data)
+        with torch.no_grad():
+            ref = scalar.log_mu(cells, log_s, pert, strain)
+            if m.A is not None:
+                m.A.copy_(pattern)
+            else:
+                m.delta.zero_()
+            m.project_()
+            out = m.log_mu(cells, log_s, pert, strain)
+        diff = (out - ref)[:, genes].abs().max()
+        assert diff < 1e-4, (mode, float(diff))
+        assert torch.allclose(m.export_W(), scalar.export_W(), atol=1e-6), mode
+        with torch.no_grad():  # constraints after projection from random values
+            if m.A is not None:
+                m.A.copy_(torch.randn_like(m.A))
+            else:
+                m.delta.copy_(torch.randn_like(m.delta))
+            m.project_()
+            A = m.activities()
+            kd = torch.nonzero(data.pert >= 0).flatten()
+            assert (A >= 0).all()
+            if mode != "free":
+                assert (A[kd, data.pert[kd]] == 0).all(), mode
+        if mode == "baseline":
+            assert m.prior_activity() > 0
+    # fits with the G prior: constraints hold and the prior decreases
+    edges = prior_edges(ROOT / "data" / "tf_network.csv", data.gene_names, data.regulator_names, "all")
+    lr = {"P": .01, "a": .02, "A": .02, "delta": .02, "G": .001, "beta": .01}
+    for mode in ("scalar", "free", "kd_zero", "baseline"):
+        m = _tf_only(data, disp, activity=mode, pert=None if mode == "scalar" else data.pert,
+                     directions=edges["directions"], margin=0.02)
+        g0 = float(m.prior_G())
+        hist = fit(m, data, cells, [_Stage("joint", 150, lr)], lam_sigma=0.0, log_every=50,
+                   lam_g=0.01 * hist_nll(m, data, cells) / g0, lam_activity=1.0 if mode == "baseline" else 0.0)
+        assert hist[-1]["loss"] < hist[0]["loss"], mode
+        assert float(m.prior_G()) < g0, mode
+        assert torch.allclose(m.G.norm(dim=1), torch.ones(data.n_regulators), atol=1e-5)
+    print("ok  activity modes (free, kd_zero, baseline) equal the scalar model at the scalar pattern; "
+          "projections; fits with the G prior")
+
+
+def hist_nll(model, data, cells):
+    x, log_s, keep, pert, strain = data.batch(cells)
+    with torch.no_grad():
+        return float(model.nll(x, model.log_mu(cells, log_s, pert, strain), keep))
+
+
+def check_conditional_wald(data):
+    """At the scalar pattern, the conditional Wald z of G equals the scalar Wald z of a G."""
+    disp = estimate_dispersion(data.counts, data.log_s, data.strain, data.is_control)
+    scalar = _tf_only(data, disp)
+    cells = torch.arange(data.n_cells)
+    fit(scalar, data, cells, [_Stage("joint", 200, {"P": .01, "a": .02, "G": .001, "beta": .01})],
+        lam_sigma=0.0, log_every=100)
+    with torch.no_grad():
+        scalar.a.mul_(0.1)
+    m = _tf_only(data, disp, activity="kd_zero", pert=data.pert)
+    _load_scalar(m, scalar)
+    effect, se = wald_tf_only(scalar, data, cells)
+    z_scalar = effect / se
+    with torch.no_grad():
+        m.A.copy_(_scalar_pattern(scalar, data))
+    torch.backends.cuda.matmul.allow_tf32 = False
+    _, z_cond, _ = wald_conditional(m, data, cells)
+    genes = (scalar.loadings()[0] > 1e-4).numpy()
+    both = np.isfinite(se) & np.isfinite(z_cond) & genes[:, None]
+    ref = (np.isfinite(se) & genes[:, None]).sum()
+    # the conditional form inverts each gene's whole information matrix, so a gene with a
+    # near-singular TF column (one or two cells per TF in this subset) is dropped entirely
+    assert both.sum() > 0.5 * ref, (int(both.sum()), int(ref))
+    assert np.allclose(z_cond[both], z_scalar[both], rtol=1e-3, atol=1e-4), \
+        np.abs(z_cond[both] - z_scalar[both]).max()
+    print(f"ok  conditional Wald z equals the scalar Wald z at the scalar pattern ({int(both.sum())} pairs)")
+
+
+def check_edge_split(data):
+    signs = signed_network(ROOT / "data" / "tf_network.csv", data.gene_names, data.regulator_names)
+    prior, validation, test = split_signed_edges(signs, 42)
+    assert torch.equal(prior | validation | test, signs != 0)
+    assert not (prior & validation).any() and not (prior & test).any() and not (validation & test).any()
+    assert ((prior.sum(1) > 0) == ((signs != 0).sum(1) > 0)).all(), "every TF with edges keeps a prior edge"
+    again = split_signed_edges(signs, 42)
+    assert all(torch.equal(a, b) for a, b in zip((prior, validation, test), again))
+    print(f"ok  edge split: {int(prior.sum())} prior / {int(validation.sum())} validation / "
+          f"{int(test.sum())} test, disjoint and reproducible")
+
+
 if __name__ == "__main__":
     check_nb()
     check_simplex()
@@ -228,3 +356,6 @@ if __name__ == "__main__":
     check_wald(data)
     check_wald(data, depth_slope=True)
     check_kappa_wald(data)
+    check_edge_split(data)
+    check_activity_modes(data)
+    check_conditional_wald(data)
