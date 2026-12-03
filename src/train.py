@@ -8,6 +8,15 @@ Usage (from the repo root, in the sb200 env):
 Cell-level TF activity and the signed G prior (see src/g_prior.py):
     python src/train.py --model tf_only --size_factor total --activity kd_zero \
         --g_prior split --margin 0 --prior_fraction 0.01 --out results/grn_kd_zero_prior.pt
+    # plus an l1 penalty on unannotated pairs (held-out negatives exempt), or on all of G
+    python src/train.py --model tf_only --size_factor total \
+        --g_prior split --margin 0 --prior_fraction 0.01 --off_fraction 0.01 --off_scope negatives \
+        --out results/grn_tf_only_total_gprior_neg.pt
+    python src/train.py --model tf_only --size_factor total --off_fraction 0.01 --off_scope all \
+        --out results/grn_tf_only_total_l1.pt
+    # plain lasso on the edge weights W = a G (absolute weight; the only penalty that helped |W| ranking)
+    python src/train.py --model tf_only --size_factor total --off_target W --off_lambda 5 --off_scope all \
+        --out results/grn_tf_only_total_l1W5.pt
     python src/train.py --model tf_only --size_factor total --activity baseline \
         --activity_penalty 1 --out results/grn_baseline_ap1.pt
 
@@ -131,11 +140,11 @@ def _reset_adam_at_zero(opt, model):
 
 
 def fit(model, data, cells, stages, lam_sigma, tol=1e-5, window=100, max_decays=5,
-        log_every=100, lam_g=0.0, lam_activity=0.0):
+        log_every=100, lam_g=0.0, lam_activity=0.0, lam_off=0.0):
     """Projected Adam with step decay.
 
-    Loss per entry: (NLL + lam_sigma prior_P + lam_g prior_G) / entries
-    + lam_activity prior_activity. Freezing "a" in a stage freezes every
+    Loss per entry: (NLL + lam_sigma prior_P + lam_g prior_G + lam_off penalty_off_G)
+    / entries + lam_activity prior_activity. Freezing "a" in a stage freezes every
     activity parameter (a, A, delta) and switches the TF term off.
 
     One optimizer is shared by all stages, so Adam's moment estimates and each
@@ -173,6 +182,9 @@ def fit(model, data, cells, stages, lam_sigma, tol=1e-5, window=100, max_decays=
             if lam_g:
                 prior_g = model.prior_G()
                 loss = loss + lam_g * prior_g / n_entries
+            if lam_off:
+                off_g = model.penalty_off_G()
+                loss = loss + lam_off * off_g / n_entries
             if lam_activity:
                 prior_act = model.prior_activity(cells)
                 loss = loss + lam_activity * prior_act
@@ -189,6 +201,8 @@ def fit(model, data, cells, stages, lam_sigma, tol=1e-5, window=100, max_decays=
                 }
                 if lam_g:
                     record["prior_G"] = prior_g.item()
+                if lam_off:
+                    record["off_G"] = off_g.item()
                 if lam_activity:
                     record["prior_activity"] = prior_act.item()
                 history.append(record)
@@ -328,6 +342,23 @@ def main():
                         help="G prior: penalize sign_jg * G_jg below this margin")
     parser.add_argument("--prior_fraction", type=float, default=0.01,
                         help="G prior: lambda_G = fraction * initial NLL / initial prior_G")
+    parser.add_argument("--off_fraction", type=float, default=0.0,
+                        help="penalty on G (see --off_scope): lambda_off = fraction * initial NLL / initial "
+                             "penalty (0 = off)")
+    parser.add_argument("--off_scope", choices=["negatives", "all"], default="negatives",
+                        help="negatives: unannotated pairs minus the held-out negatives (src/g_prior.py); "
+                             "all: every entry of G (plain sparsity)")
+    parser.add_argument("--off_target", choices=["G", "W"], default="G",
+                        help="penalize G (unit-norm rows: l1 collapses each row onto few genes) or the edge "
+                             "weight W = a G (a plain lasso; --activity scalar only)")
+    parser.add_argument("--off_lambda", type=float, default=None,
+                        help="absolute penalty weight on the summed-NLL scale (loss = NLL + lambda * penalty); "
+                             "overrides --off_fraction. For l1 on W, W_jg is zeroed roughly when "
+                             "lambda > |W_jg| / SE_jg^2")
+    parser.add_argument("--off_norm", choices=["l1", "l2"], default="l1",
+                        help="penalty: sum |G| (l1, sparse) or sum G^2 (l2) over the penalized pairs")
+    parser.add_argument("--neg_fraction", type=float, default=0.1,
+                        help="share of each TF's unannotated pairs held out as validation and as test negatives")
     parser.add_argument("--split_seed", type=int, default=42, help="seed of the --g_prior split edge split")
     parser.add_argument("--network", type=Path, default=PROJECT_ROOT / "data" / "tf_network.csv",
                         help="signed TF network for the G prior")
@@ -345,8 +376,16 @@ def main():
         parser.error("--guide_key (per-guide kappa) applies only to --activity scalar")
     if args.activity_penalty and args.activity != "baseline":
         parser.error("--activity_penalty applies only to --activity baseline")
-    if not (args.margin >= 0 and args.prior_fraction >= 0 and args.activity_penalty >= 0) or args.patience < 1:
-        parser.error("margin, prior_fraction and activity_penalty must be nonnegative; patience positive")
+    if args.off_target == "W" and args.activity != "scalar":
+        parser.error("--off_target W needs --activity scalar")
+    if not 0 <= args.neg_fraction < 0.5:
+        parser.error("--neg_fraction must be in [0, 0.5)")
+    if not (args.margin >= 0 and args.prior_fraction >= 0 and args.activity_penalty >= 0
+            and args.off_fraction >= 0 and (args.off_lambda is None or args.off_lambda >= 0)) or args.patience < 1:
+        parser.error("margin, prior_fraction, off_fraction, off_lambda and activity_penalty must be nonnegative; "
+                     "patience positive")
+    # --off_lambda (absolute weight) overrides --off_fraction (weight relative to the initial NLL)
+    use_off = args.off_lambda > 0 if args.off_lambda is not None else args.off_fraction > 0
     torch.manual_seed(args.seed)
     t0 = time.time()
 
@@ -414,10 +453,17 @@ def main():
             train, test = test, train
     else:
         train, test = np.arange(data.n_cells), np.array([], dtype=int)
-    edges = prior_edges(args.network, data.gene_names, data.regulator_names, args.g_prior, args.split_seed)
+    edges = prior_edges(args.network, data.gene_names, data.regulator_names, args.g_prior, args.split_seed,
+                        args.neg_fraction)
     if args.g_prior != "none":
         print(f"G prior ({args.g_prior}): {int(edges['prior'].sum())} prior edges, "
               f"{int(edges['validation'].sum())} validation, {int(edges['test'].sum())} test; margin {args.margin}")
+    off_mask = None
+    if use_off:
+        off_mask = edges["off"] if args.off_scope == "negatives" else torch.ones_like(edges["off"])
+        print(f"{args.off_norm} penalty on {args.off_target} over {args.off_scope}: {int(off_mask.sum())} "
+              f"penalized pairs; held-out negatives {int(edges['neg_validation'].sum())} validation, "
+              f"{int(edges['neg_test'].sum())} test")
     guide_seen = None
     if guide is not None:  # guides with no training cells keep kappa = 1 and stay out of the mean
         g_train = guide[torch.as_tensor(train)]
@@ -433,6 +479,7 @@ def main():
         guide=guide, guide_tf=guide_tf, guide_seen=guide_seen,
         activity=args.activity, pert=None if args.activity == "scalar" else data.pert.cpu(),
         directions=edges["directions"], margin=args.margin,
+        off_mask=off_mask, off_norm=args.off_norm, off_target=args.off_target,
     ).to(args.device)
     train_t = torch.as_tensor(train, device=args.device)
 
@@ -451,6 +498,17 @@ def main():
             prior_g0 = float(model.prior_G())
         lam_g = args.prior_fraction * nll0 / prior_g0 if prior_g0 > 0 else 0.0
         print(f"lambda_G = {lam_g:.4g} (initial NLL {nll0:.3e}, initial prior_G {prior_g0:.4g})")
+    lam_off = 0.0
+    if use_off and args.off_lambda is not None:
+        lam_off = args.off_lambda
+        print(f"lambda_off = {lam_off:.4g} (absolute)")
+    elif use_off:
+        with torch.no_grad():
+            x, log_s, keep, pert, strain = data.batch(train_t)
+            nll0 = float(model.nll(x, model.log_mu(train_t, log_s, pert, strain), keep))
+            off0 = float(model.penalty_off_G())
+        lam_off = args.off_fraction * nll0 / off0 if off0 > 0 else 0.0
+        print(f"lambda_off = {lam_off:.4g} (initial NLL {nll0:.3e}, initial off penalty {off0:.4g})")
 
     lr = {"W": 0.01, "P": 0.01, "a": 0.02, "A": 0.02, "delta": 0.02, "G": 0.001, "beta": 0.01,
           "gamma": 0.01, "kappa": 0.01}
@@ -465,7 +523,7 @@ def main():
     else:
         stages = [_Stage("baseline_only", args.steps2, lr, frozen={"a", "G"})]
     history = fit(model, data, train_t, stages, lam_sigma, window=args.patience,
-                  lam_g=lam_g, lam_activity=args.activity_penalty)
+                  lam_g=lam_g, lam_activity=args.activity_penalty, lam_off=lam_off)
     print(f"fit done: loss {history[-1]['loss']:.6f}, NLL/entry {history[-1]['nll_per_entry']:.5f} "
           f"({time.time() - t0:.0f}s)")
 
@@ -488,9 +546,12 @@ def main():
         "dispersion": disp,
         "lam_sigma": lam_sigma,
         "lam_G": lam_g,
+        "lam_off": lam_off,
         # G-prior edge sets (genes x TFs like state_dict['W']); recomputable with src/g_prior.py
         **({} if args.g_prior == "none" else {
             f"{k}_edges": edges[k].T.contiguous() for k in ("prior", "validation", "test")}),
+        # held-out negatives (genes x TFs), stored for every fit so any run can be checked against them
+        **{f"{k}_edges": edges[k].T.contiguous() for k in ("neg_validation", "neg_test")},
         "A": None if args.activity == "scalar" else model.activities().detach().cpu(),
         "history": history,
         "result": result,

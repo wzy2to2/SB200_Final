@@ -9,7 +9,9 @@ next steps are written up in [`docs/baseline_report.md`](docs/baseline_report.md
 The later variants and ablations, the bottlenecks and ranked next steps are in
 [`docs/status_report.html`](docs/status_report.html). Cell-level TF activity
 designs and the signed G prior are summarized, with run commands, in
-[`docs/activity_prior_report.md`](docs/activity_prior_report.md).
+[`docs/activity_prior_report.md`](docs/activity_prior_report.md). Penalties on
+unannotated pairs and sparsity on G or W (the lasso on W = a G) are in
+[`docs/negative_penalty_report.md`](docs/negative_penalty_report.md).
 
 ## Repository contents
 
@@ -111,6 +113,17 @@ python src/uncertainty.py results/grn_baseline_ap100_total.pt   # conditional Wa
 
 # AUPRC, top-k precision / recall / hits / sign accuracy on the full and held-out reference
 python src/evaluate_edges.py results/grn_tf_only_total.pt results/grn_baseline_ap100_total.pt --out results/edge_metrics.csv
+```
+
+Negative penalty and sparsity (all off by default; see `docs/negative_penalty_report.md`):
+
+```bash
+# lasso on the edge weights W = a G: the only penalty that helped (|W| ranking)
+python src/train.py --model tf_only --size_factor total --off_target W --off_scope all --off_lambda 10 \
+    --out results/grn_tf_only_total_l1W10.pt --steps2 20000
+# --off_scope negatives penalizes only unannotated pairs (10% / 10% held out as validation / test negatives);
+# score such fits on the holdout_np / validation_np scopes of evaluate_edges.py
+bash experiments/negative_penalty/run.sh   # the full 22-fit comparison, outputs in experiments/negative_penalty/runs/
 ```
 
 `bash results/logs/run_20261201.sh` refits the four final activity / G-prior models in `results/`

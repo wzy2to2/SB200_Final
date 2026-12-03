@@ -19,7 +19,7 @@ from model import GRN, nb_log_prob, project_simplex_rows  # noqa: E402
 from train import _Stage, fit, initial_loadings, sigma_sets_from_csv  # noqa: E402
 from shrinkage import adaptive_shrinkage  # noqa: E402
 from uncertainty import bh_by_column, wald_conditional, wald_tf_only, wald_tf_only_bruteforce  # noqa: E402
-from g_prior import prior_edges, signed_network, split_signed_edges  # noqa: E402
+from g_prior import network_pairs, prior_edges, signed_network, split_signed_edges  # noqa: E402
 
 
 def check_nb():
@@ -296,8 +296,37 @@ def check_activity_modes(data):
         assert hist[-1]["loss"] < hist[0]["loss"], mode
         assert float(m.prior_G()) < g0, mode
         assert torch.allclose(m.G.norm(dim=1), torch.ones(data.n_regulators), atol=1e-5)
+    # negative penalty: penalized pairs, held-out negatives and known edges are disjoint and cover G;
+    # the split is reproducible and independent of the G-prior mode; fitting lowers the penalty
+    split = prior_edges(ROOT / "data" / "tf_network.csv", data.gene_names, data.regulator_names, "split")
+    known = network_pairs(ROOT / "data" / "tf_network.csv", data.gene_names, data.regulator_names)
+    parts = [known, split["off"], split["neg_validation"], split["neg_test"]]
+    assert (sum(p.int() for p in parts) == 1).all()
+    n_unknown = (~known).sum(1).float()
+    assert torch.allclose(split["neg_test"].sum(1).float(), (n_unknown * 0.1).round(), atol=0)
+    none = prior_edges(ROOT / "data" / "tf_network.csv", data.gene_names, data.regulator_names, "none")
+    assert torch.equal(none["off"], split["off"]) and torch.equal(none["neg_test"], split["neg_test"])
+    for norm in ("l1", "l2"):
+        m = _tf_only(data, disp, directions=split["directions"], margin=0.02, off_mask=split["off"], off_norm=norm)
+        off0 = float(m.penalty_off_G())
+        fit(m, data, cells, [_Stage("joint", 150, lr)], lam_sigma=0.0, log_every=50,
+            lam_off=0.05 * hist_nll(m, data, cells) / off0)
+        assert float(m.penalty_off_G()) < off0, norm
+        assert torch.allclose(m.G.norm(dim=1), torch.ones(data.n_regulators), atol=1e-5)
+    # l1 on W = a G: equals sum |a_j G_jg| over the mask, and a strong penalty shrinks a towards 0
+    m = _tf_only(data, disp, off_mask=torch.ones(data.n_regulators, data.n_genes, dtype=torch.bool), off_target="W")
+    with torch.no_grad():
+        assert torch.isclose(m.penalty_off_G(), (m.a * m.a_mask).unsqueeze(1).mul(m.G).abs().sum())
+    a0 = float(m.a.sum())
+    fit(m, data, cells, [_Stage("joint", 150, lr)], lam_sigma=0.0, log_every=50, lam_off=1e4)
+    assert float(m.a.sum()) < 0.5 * a0
+    try:
+        _tf_only(data, disp, activity="free", pert=data.pert, off_target="W")
+        raise AssertionError("off_target W must need scalar activity")
+    except ValueError:
+        pass
     print("ok  activity modes (free, kd_zero, baseline) equal the scalar model at the scalar pattern; "
-          "projections; fits with the G prior")
+          "projections; fits with the G prior and the off-prior penalty")
 
 
 def hist_nll(model, data, cells):

@@ -68,6 +68,15 @@ class GRN(nn.Module):
 
     directions (optional, TFs x genes in {-1, 0, 1}) adds the signed G prior
     prior_G() = sum over signed pairs of relu(margin - sign * G_jg)^2.
+
+    off_mask (optional, TFs x genes bool) adds the off-prior penalty
+    penalty_off_G() = sum over masked pairs of |G_jg| (off_norm "l1") or
+    G_jg^2 ("l2"), which pushes G towards 0 on pairs the network does not
+    support. With ||G_j|| = 1 a penalty on G cannot shrink G_j, only move its
+    mass: l2 equals 1 - (squared mass of G_j on the unmasked pairs), and l1 is
+    smallest when G_j has a single non-zero entry, so it collapses G_j.
+    off_target="W" penalizes the edge weight W_jg = a_j G_jg instead (scalar
+    activity only): a plain lasso / ridge on W, with the scale a_j free to shrink.
     """
 
     def __init__(
@@ -96,6 +105,9 @@ class GRN(nn.Module):
         pert=None,
         directions=None,
         margin=0.0,
+        off_mask=None,
+        off_norm="l1",
+        off_target="G",
     ):
         super().__init__()
         if activity not in ACTIVITIES:
@@ -150,6 +162,17 @@ class GRN(nn.Module):
             if directions.shape != G.shape or not torch.isin(directions, torch.tensor([-1.0, 0.0, 1.0])).all():
                 raise ValueError("directions must be TFs x genes with values -1, 0, 1")
         self.register_buffer("directions", directions)
+        if off_norm not in ("l1", "l2"):
+            raise ValueError("off_norm must be 'l1' or 'l2'")
+        if off_target not in ("G", "W") or (off_target == "W" and activity != "scalar"):
+            raise ValueError("off_target must be 'G', or 'W' with activity='scalar'")
+        self.off_target = off_target
+        if off_mask is not None:
+            off_mask = torch.as_tensor(off_mask).bool()
+            if off_mask.shape != G.shape:
+                raise ValueError("off_mask must be TFs x genes")
+        self.off_norm = off_norm
+        self.register_buffer("off_mask", off_mask)
         self.register_buffer("perturbations", None if pert is None else torch.as_tensor(pert).long().cpu())
         self.A = self.delta = None
         if activity in ("free", "kd_zero"):
@@ -210,6 +233,15 @@ class GRN(nn.Module):
             return self.G.new_zeros(())
         signed = self.directions != 0
         return torch.relu(self.margin - self.directions[signed] * self.G[signed]).square().sum()
+
+    def penalty_off_G(self):
+        """sum over off_mask pairs of |X| (l1) or X^2 (l2), X = G or W = a G
+        (off_target); 0 without off_mask."""
+        if self.off_mask is None:
+            return self.G.new_zeros(())
+        X = self.G if self.off_target == "G" else (self.a * self.a_mask).unsqueeze(1) * self.G
+        off = X[self.off_mask]
+        return off.abs().sum() if self.off_norm == "l1" else off.square().sum()
 
     @torch.no_grad()
     def reset_activity_(self, on):

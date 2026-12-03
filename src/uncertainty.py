@@ -70,6 +70,8 @@ def model_from_checkpoint(ckpt, device="cpu"):
         guide_seen=p.get("guide_seen"),
         activity=ckpt.get("config", {}).get("activity", "scalar"), pert=p.get("perturbations"),
         directions=p.get("directions"), margin=ckpt.get("config", {}).get("margin", 0.0),
+        off_mask=p.get("off_mask"), off_norm=ckpt.get("config", {}).get("off_norm", "l1"),
+        off_target=ckpt.get("config", {}).get("off_target", "G"),
     )
     model.load_state_dict(p)
     return model.to(device)
