@@ -21,7 +21,8 @@ designs and the signed G prior are summarized, with run commands, in
   (`reproducibility.py`), a robust low-rank response shared across knockdowns
   (`global_program.py`), RegulonDB (`regulondb.py`), the signed G prior and
   held-out edge split (`g_prior.py`), operon proxy (`operons.py`), evaluation
-  metrics (`evaluate.py`) and full / held-out edge scoring (`evaluate_edges.py`).
+  metrics (`evaluate.py`), full / held-out edge scoring (`evaluate_edges.py`) and
+  biological interpretation and edge attribution (`interpretation.py`).
 - `data/`: prepared TF-gene, sigma factor-gene networks, TF list, E. coli gene
   coordinates, and local AnnData datasets. The large `.h5ad` files are excluded from Git.
 - `results/`: DESeq2, GRN_lasso, and our fitted model results used for comparisons;
@@ -30,6 +31,16 @@ designs and the signed G prior are summarized, with run commands, in
   inputs by Yutong.
 - `notebooks/comparison.ipynb`: loads model weights, calculates summary
   statistics, and plots precision–recall and ROC curves.
+- `notebooks/case_studies.ipynb`: regulons the TF-only Wald model recovers
+  cleanly (lacI, galR, trpR, metJ and a wider gallery): W and Wald z
+  distributions, target tables, comparison with DESeq2 and per-TF top-k recovery.
+- `notebooks/edge_attribution.ipynb`: which TFs fill the global top-K ranking and
+  the attribution of predicted edges to direct, indirect, polar, ppGpp, sigmulon
+  and stress-downstream references. Shared code is in `src/interpretation.py`;
+  the reference networks other than `data/tf_network.csv` are in `data/reference/`.
+- `reproducibility/`: notebooks that redraw paper figures (`Fig3.ipynb` → `Fig3.png`,
+  galR W and Wald z distributions with the ranks of its targets; `Fig4.ipynb` →
+  `Fig4a.png`, `Fig4b.png`, the top-1,000 composition and attribution).
 - `tests/check_model.py`: quick checks of the model code.
 - `docs/`: implementation plan, baseline report, status report (all variants
   and results) and the working presentation draft (`presentation_draft.html`);
