@@ -3,9 +3,9 @@
 Shared code for notebooks/case_studies.ipynb, notebooks/edge_attribution.ipynb and
 the figure notebooks in reproducibility/.
 
-Model. The fit is results/grn_tf_only.pt (median-of-ratios size factors) with its
-Wald scores results/grn_tf_only_wald.pt. Its edge weight W[g, j] = a_j G_jg is
-the drop in log mu_g (natural log) when TF j is knocked down, so a positive
+Model. The default fit is results/grn_tf_only_total.pt (total-count size
+factors) with its Wald scores results/grn_tf_only_total_wald.pt; load_model
+accepts other paths. Its edge weight W[g, j] = a_j G_jg is the drop in log mu_g (natural log) when TF j is knocked down, so a positive
 weight means activation. DESeq2's -log2FC has the same orientation, and a
 RegulonDB repression (function -1) is expected to give a negative weight.
 The eligible universe is every TF-gene pair with a finite Wald z, excluding
@@ -30,8 +30,8 @@ from scipy.stats import false_discovery_control, hypergeom
 ROOT = Path(__file__).resolve().parents[1]
 DATA_DIR = ROOT / "data"
 REFERENCE_DIR = DATA_DIR / "reference"
-MODEL_PATH = ROOT / "results" / "grn_tf_only.pt"
-WALD_PATH = ROOT / "results" / "grn_tf_only_wald.pt"
+MODEL_PATH = ROOT / "results" / "grn_tf_only_total.pt"
+WALD_PATH = ROOT / "results" / "grn_tf_only_total_wald.pt"
 DIRECT_PATH = DATA_DIR / "tf_network.csv"
 DESEQ_PATH = ROOT / "results" / "deseq2.csv"
 LN2 = np.log(2.0)
