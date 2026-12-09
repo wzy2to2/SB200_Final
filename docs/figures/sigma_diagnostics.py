@@ -1,7 +1,7 @@
 """Diagnostics for the per-knockdown sigma-factor model (total-count size factors). Run from the repo root:
     python docs/figures/sigma_diagnostics.py
 Writes docs/figures/total/fig12{a,b}, fig13{a,b,c,d} and fig14c and prints the numbers quoted in captions.md.
-fig13d_absorbed_racr_iscr.png is Figure 5 of the report (reproducibility/report_figures.py redraws it as Fig5.png).
+fig13d_absorbed_racr_iscr.png is Figure 5 of the report (reproducibility/reproduce_report.py redraws it as Fig5.png).
 
 Inputs, all fitted with total-count size factors and committed in results/:
 - sigma_programs_total.pt: the sigma mixtures W (controls + one per knockdown) and programs P

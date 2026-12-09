@@ -12,22 +12,20 @@ not needed for this step. Install the environment (see [Environment](#environmen
 repository root:
 
 ```bash
-python reproducibility/report_figures.py                     # Figures 1, 2, 5 and Table 1 (about 1 minute)
+python reproducibility/reproduce_report.py                   # Figures 1, 2, 5 and Tables 1, 2 (a few minutes)
 jupyter nbconvert --to notebook --execute reproducibility/Fig3.ipynb --output Fig3.ipynb   # Figure 3
 jupyter nbconvert --to notebook --execute reproducibility/Fig4.ipynb --output Fig4.ipynb   # Figure 4
-python src/evaluate_edges.py results/grn_tf_only_total.pt results/grn_tf_only_total_gprior.pt \
-    --out results/edge_metrics_table2.csv                    # Table 2
 ```
 
 | Report item | What it shows | Produced by | Output |
 |---|---|---|---|
-| Figure 1 | Ranking by effect size selects barely expressed genes | `reproducibility/report_figures.py` | `reproducibility/Fig1.png` |
-| Figure 2 (central) | Known edges among the top-ranked pairs: TF-only model, DESeq2, sigma-factor model | `reproducibility/report_figures.py` | `reproducibility/Fig2.png` |
+| Figure 1 | Ranking by effect size selects barely expressed genes | `reproducibility/reproduce_report.py` | `reproducibility/Fig1.png` |
+| Figure 2 (central) | Known edges among the top-ranked pairs: TF-only model, DESeq2, sigma-factor model | `reproducibility/reproduce_report.py` | `reproducibility/Fig2.png` |
 | Figure 3 | GalR: effects and Wald z-scores of its known targets | `reproducibility/Fig3.ipynb` | `reproducibility/Fig3.png` |
 | Figure 4 | Which TFs fill the top 1,000 pairs, and what kind of edges they are | `reproducibility/Fig4.ipynb` | `reproducibility/Fig4a.png`, `Fig4b.png` |
-| Figure 5 | What the sigma term absorbs from two broad responses | `reproducibility/report_figures.py` | `reproducibility/Fig5.png` |
-| Table 1 | AUPRC and top-500 recovery for each ranking | `reproducibility/report_figures.py` (printed) | standard output |
-| Table 2 | Effect of the signed prior on validation, held-out and all edges | `src/evaluate_edges.py` (rows 1–2); the strong-prior row comes from the prior search in `experiments/g_prior_search/` on the `G_prior` branch | `results/edge_metrics_table2.csv` |
+| Figure 5 | What the sigma term absorbs from two broad responses | `reproducibility/reproduce_report.py` | `reproducibility/Fig5.png` |
+| Table 1 | AUPRC and top-500 recovery for each ranking | `reproducibility/reproduce_report.py` (printed) | standard output |
+| Table 2 | Effect of the signed prior on validation, held-out and all edges | `reproducibility/reproduce_report.py` (printed) | standard output |
 
 The fitted models these scripts read:
 
@@ -36,7 +34,8 @@ The fitted models these scripts read:
 | `results/grn_tf_only_total.pt`, `_wald.pt` | TF-only model (total-count size factors) and its Wald z-scores |
 | `results/sigma_programs_total.pt` | Sigma-factor model, step 1: one mixture of seven sigma programs per knockdown |
 | `results/grn_tf_on_sigma_total.pt`, `_wald.pt` | Sigma-factor model, step 2: TF effects refitted with the step-1 programs as a fixed offset |
-| `results/grn_tf_only_total_gprior.pt`, `_wald.pt` | TF-only model with the signed RegulonDB prior |
+| `results/grn_tf_only_total_gprior.pt`, `_wald.pt` | TF-only model with the signed RegulonDB prior, selected setting (margin 0, prior fraction 1e-2) |
+| `results/grn_tf_only_total_gprior_m0.05.pt`, `_wald.pt` | The same with a stronger prior (margin 0.05), the last row of Table 2 |
 | `results/grn_sigma_total.pt` | Sigma-factor model as proposed, with one mixture per lineage (Section 3.2 explains why it was replaced) |
 | `results/deseq2.csv` | DESeq2 baseline (significant pairs, adjusted p < 0.05) |
 | `results/control_mean_total.csv` | Mean normalized count of each gene in the 782 control lineages (used by Figure 1) |
@@ -61,10 +60,17 @@ python src/uncertainty.py results/grn_tf_on_sigma_total.pt
 # sigma-factor model as proposed, one mixture per lineage, fitted jointly
 python src/train.py --model sigma --size_factor total --steps1 5000 --steps2 20000 --out results/grn_sigma_total.pt
 
-# TF-only model with the signed prior: see results/logs/run_20261201.sh
+# TF-only model with the signed prior (the prior sees only the 2,025 prior edges of the per-TF split)
+python src/train.py --model tf_only --size_factor total --g_prior split --margin 0 --prior_fraction 0.01 \
+    --steps2 20000 --out results/grn_tf_only_total_gprior.pt
+python src/train.py --model tf_only --size_factor total --g_prior split --margin 0.05 --prior_fraction 0.01 \
+    --steps2 20000 --out results/grn_tf_only_total_gprior_m0.05.pt
+python src/uncertainty.py results/grn_tf_only_total_gprior.pt
+python src/uncertainty.py results/grn_tf_only_total_gprior_m0.05.pt
+# the hyperparameter search that chose these settings: experiments/g_prior_search/ on the G_prior branch
 
 # recompute the control means, then redraw
-python reproducibility/report_figures.py --write-control-means
+python reproducibility/reproduce_report.py --write-control-means
 ```
 
 Fits use a fixed seed, but results can differ slightly between machines (for example between GPUs), so a
@@ -98,7 +104,7 @@ refit may change reported numbers in the last digit.
   and stress-downstream references. Shared code is in `src/interpretation.py`;
   the reference networks other than `data/tf_network.csv` are in `data/reference/`.
 - `reproducibility/`: one script or notebook per report figure and its output
-  (`report_figures.py` → `Fig1.png`, `Fig2.png`, `Fig5.png` and Table 1;
+  (`reproduce_report.py` → `Fig1.png`, `Fig2.png`, `Fig5.png` and Tables 1 and 2;
   `Fig3.ipynb` → `Fig3.png`, galR W and Wald z distributions with the ranks of its
   targets; `Fig4.ipynb` → `Fig4a.png`, `Fig4b.png`, the top-1,000 composition and
   attribution).

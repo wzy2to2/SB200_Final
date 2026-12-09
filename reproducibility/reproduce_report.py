@@ -1,15 +1,16 @@
-"""Redraw Figures 1, 2 and 5 of the report and print Table 1, from fitted results committed in this repository.
+"""Redraw Figures 1, 2 and 5 of the report and print Tables 1 and 2, from fitted models committed in this repository.
 
 Run from the repository root:
-    python reproducibility/report_figures.py
+    python reproducibility/reproduce_report.py
 
-Writes reproducibility/Fig1.png, Fig2.png and Fig5.png. Figures 3 and 4 are drawn by
+Writes reproducibility/Fig1.png, Fig2.png and Fig5.png and prints both tables. Figures 3 and 4 are drawn by
 reproducibility/Fig3.ipynb and Fig4.ipynb.
 
 No raw data are needed. The inputs are:
 - results/grn_tf_only_total.pt and _wald.pt          TF-only model and its Wald z-scores
 - results/sigma_programs_total.pt                     sigma-factor mixtures W and programs P (step 1 of the sigma model)
 - results/grn_tf_on_sigma_total_wald.pt               Wald z-scores of the sigma-factor model (step 2)
+- results/grn_tf_only_total_gprior{,_m0.05}_wald.pt   TF-only model with the signed prior (m = 0 and m = 0.05)
 - results/deseq2.csv                                  DESeq2 baseline
 - results/control_mean_total.csv                      each gene's mean normalized count in the control lineages
 - data/tf_network.csv, data/tf_list.txt               RegulonDB reference and the 186 TFs
@@ -108,6 +109,29 @@ def table1(d):
                                       "Known edges in top 500"]).set_index("Ranking")
 
 
+def table2(d):
+    """AUPRC of the Wald z-scores on the validation edges, the held-out edges and all edges, with and without the
+    signed prior. The prior sees only the 2,025 prior edges of the per-TF split; the 682 validation and 680
+    held-out edges are each scored against pairs without any RegulonDB annotation."""
+    genes, regs = list(d["genes"]), d["regs"]
+    signs = signed_network(ROOT / "data" / "tf_network.csv", genes, regs)
+    _, validation, test = (m.T.numpy() for m in split_signed_edges(signs, 42))
+    scopes = {"Validation": (candidate_masks(d["gt"], genes, regs, heldout=validation)["holdout"],
+                             np.where(validation, d["gt"], np.nan)),
+              "Held-out": (candidate_masks(d["gt"], genes, regs, heldout=test)["holdout"], np.where(test, d["gt"], np.nan)),
+              "All edges": (d["allowed"], d["gt"])}
+    models = [("TF-only (no prior)", "grn_tf_only_total_wald.pt"),
+              ("Selected prior (m = 0, f = 1e-2)", "grn_tf_only_total_gprior_wald.pt"),
+              ("Strong prior (m = 0.05, f = 1e-2)", "grn_tf_only_total_gprior_m0.05_wald.pt")]
+    rows = []
+    for name, path in models:
+        ck = torch.load(RES / path, weights_only=False, map_location="cpu")
+        z = pd.DataFrame(np.asarray(ck["z"]), index=ck["gene_names"], columns=ck["regulator_names"])
+        z = np.nan_to_num(z.loc[d["genes"], regs].to_numpy())
+        rows.append([name] + [auprc(z, mask, ref)[0] for mask, ref in scopes.values()])
+    return pd.DataFrame(rows, columns=["Model"] + list(scopes)).set_index("Model")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--write-control-means", action="store_true",
@@ -127,6 +151,8 @@ def main():
     pd.set_option("display.width", 160)
     print("\nTable 1")
     print(table1(d).round({"AUPRC, all edges": 4, "AUPRC, held-out edges": 4, "Known edges in top 500": 1}).to_string())
+    print("\nTable 2")
+    print(table2(d).round(4).to_string())
 
 
 if __name__ == "__main__":
