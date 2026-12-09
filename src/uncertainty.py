@@ -313,6 +313,8 @@ def bh_by_column(p):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("checkpoint", type=Path)
+    parser.add_argument("--regulators", type=Path, default=PROJECT_ROOT / "data" / "tf_list.txt",
+                        help="perturbation targets modeled as regulators (one per line)")
     parser.add_argument("--adata", type=Path, default=PROJECT_ROOT / "data" / "adata_filt.h5ad")
     parser.add_argument("--out", type=Path, default=None)
     parser.add_argument("--check_genes", type=int, default=20,
@@ -329,7 +331,7 @@ def main():
 
     import anndata as ad
     ckpt = torch.load(args.checkpoint, map_location="cpu", weights_only=False)
-    regulators = (PROJECT_ROOT / "data" / "tf_list.txt").read_text().split()
+    regulators = args.regulators.read_text().split()
     size_factor = ckpt["config"].get("size_factor", "ratio")    # older checkpoints used median of ratios
     adata = ad.read_h5ad(args.adata)
     data = GRNData.from_anndata(adata, regulators, size_factor=size_factor).to(args.device)

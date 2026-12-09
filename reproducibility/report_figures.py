@@ -1,0 +1,133 @@
+"""Redraw Figures 1, 2 and 5 of the report and print Table 1, from fitted results committed in this repository.
+
+Run from the repository root:
+    python reproducibility/report_figures.py
+
+Writes reproducibility/Fig1.png, Fig2.png and Fig5.png. Figures 3 and 4 are drawn by
+reproducibility/Fig3.ipynb and Fig4.ipynb.
+
+No raw data are needed. The inputs are:
+- results/grn_tf_only_total.pt and _wald.pt          TF-only model and its Wald z-scores
+- results/sigma_programs_total.pt                     sigma-factor mixtures W and programs P (step 1 of the sigma model)
+- results/grn_tf_on_sigma_total_wald.pt               Wald z-scores of the sigma-factor model (step 2)
+- results/deseq2.csv                                  DESeq2 baseline
+- results/control_mean_total.csv                      each gene's mean normalized count in the control lineages
+- data/tf_network.csv, data/tf_list.txt               RegulonDB reference and the 186 TFs
+
+results/control_mean_total.csv is the only input computed from the raw counts. With the AnnData file in
+data/adata_filt.h5ad, `--write-control-means` recomputes it before drawing.
+"""
+
+import argparse
+import sys
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import torch
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "docs" / "figures"))
+import make_figures as mf  # noqa: E402  (also puts src/ on the path)
+import sigma_diagnostics as sd  # noqa: E402
+from evaluate import auprc, candidate_masks  # noqa: E402
+from g_prior import signed_network, split_signed_edges  # noqa: E402
+from regulondb import edge_matrix  # noqa: E402
+
+OUT = ROOT / "reproducibility"
+RES = ROOT / "results"
+CONTROL_MEANS = RES / "control_mean_total.csv"
+
+
+def write_control_means():
+    """Mean normalized count (reads / total-count size factor) of each gene over the 782 control lineages."""
+    import anndata as ad
+    from data import GRNData
+
+    adata = ad.read_h5ad(ROOT / "data" / "adata_filt.h5ad")
+    regs = (ROOT / "data" / "tf_list.txt").read_text().split()
+    data = GRNData.from_anndata(adata, regs, size_factor="total")
+    ctrl = data.is_control.numpy()
+    norm = data.counts.numpy()[ctrl] / np.exp(data.log_s.numpy()[ctrl])[:, None]
+    pd.DataFrame({"gene": adata.var_names.astype(str), "mean_normalized_count": norm.mean(0)}).to_csv(
+        CONTROL_MEANS, index=False)
+    print(f"wrote {CONTROL_MEANS.relative_to(ROOT)} ({int(ctrl.sum())} control lineages)")
+
+
+def load():
+    """The inputs of Figures 1 and 2, aligned to genes x TFs, without reading the raw data."""
+    tf = torch.load(RES / "grn_tf_only_total.pt", weights_only=False, map_location="cpu")
+    genes = pd.Index(tf["gene_names"])
+    regs = (ROOT / "data" / "tf_list.txt").read_text().split()
+
+    def aligned(path, key=None):
+        ck = torch.load(path, weights_only=False, map_location="cpu")
+        m = ck["state_dict"]["W"] if key is None else ck[key]
+        m = m.numpy() if torch.is_tensor(m) else np.asarray(m)
+        return pd.DataFrame(m, index=ck["gene_names"], columns=ck["regulator_names"]).loc[genes, regs].to_numpy()
+
+    gt = edge_matrix(pd.read_csv(ROOT / "data" / "tf_network.csv"), genes, regs)
+    allowed = np.ones(gt.shape, bool)                       # every pair except a TF with its own gene
+    gi = {g: i for i, g in enumerate(genes)}
+    for j, r in enumerate(regs):
+        if r in gi:
+            allowed[gi[r], j] = False
+    ri = {r: j for j, r in enumerate(regs)}
+    deseq = np.zeros(gt.shape)                              # -log2 FC on DESeq2's significant pairs, 0 elsewhere
+    for t, g, l2fc in pd.read_csv(RES / "deseq2.csv")[["TF", "target", "log2FC"]].itertuples(index=False):
+        if t in ri and g in gi:
+            deseq[gi[g], ri[t]] = -l2fc
+    means = pd.read_csv(CONTROL_MEANS, index_col="gene")["mean_normalized_count"]
+    return dict(genes=genes, regs=regs, gt=gt, allowed=allowed, deseq=deseq,
+                effect=aligned(RES / "grn_tf_only_total.pt"),                 # a_j G_jg (natural log, + = activation)
+                z=np.nan_to_num(aligned(RES / "grn_tf_only_total_wald.pt", "z")),
+                sigma_k_z=np.nan_to_num(aligned(RES / "grn_tf_on_sigma_total_wald.pt", "z")),
+                ctrl_mean=means.loc[genes].to_numpy())
+
+
+def table1(d):
+    """AUPRC over all reference edges and over the 680 held-out edges, and known edges among the top 500 pairs."""
+    signs = signed_network(ROOT / "data" / "tf_network.csv", list(d["genes"]), d["regs"])
+    test = split_signed_edges(signs, 42)[2].T.numpy()      # held-out edges of the per-TF split (seed 42)
+    masks = candidate_masks(d["gt"], list(d["genes"]), d["regs"], heldout=test)
+    gt_held = np.where(test, d["gt"], np.nan)
+    known = np.isfinite(d["gt"])[d["allowed"]]
+    rows = [("Random", None), ("TF-only model, by effect size", d["effect"]), ("DESeq2", d["deseq"]),
+            ("TF-only model, by Wald z", d["z"]), ("Sigma-factor model, by Wald z", d["sigma_k_z"])]
+    out = []
+    for name, score in rows:
+        if score is None:
+            n_all, n_held = masks["full"].sum(), masks["holdout"].sum()
+            out.append((name, known.mean(), np.isfinite(gt_held)[masks["holdout"]].sum() / n_held,
+                        500 * known.mean()))
+            continue
+        top = np.argsort(-np.abs(score[d["allowed"]]), kind="stable")[:500]
+        out.append((name, auprc(score, masks["full"], d["gt"])[0], auprc(score, masks["holdout"], gt_held)[0],
+                    known[top].sum()))
+    return pd.DataFrame(out, columns=["Ranking", "AUPRC, all edges", "AUPRC, held-out edges",
+                                      "Known edges in top 500"]).set_index("Ranking")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--write-control-means", action="store_true",
+                        help="recompute results/control_mean_total.csv from data/adata_filt.h5ad first")
+    args = parser.parse_args()
+    if args.write_control_means:
+        write_control_means()
+
+    mf.OUT = sd.OUT = OUT
+    d = load()
+    stats = mf.fig3_target_expression(d, name="Fig1")
+    stats.update(mf.fig6_cumulative_hits(d, show_sigma=True, name="Fig2"))
+    stats.update(sd.fig13d_absorbed_by_program(sd.load(), ("racr", "iscr"), "Fig5"))
+    print("wrote reproducibility/Fig1.png, Fig2.png, Fig5.png")
+    for k, v in stats.items():
+        print(f"  {k}: {v}")
+    pd.set_option("display.width", 160)
+    print("\nTable 1")
+    print(table1(d).round({"AUPRC, all edges": 4, "AUPRC, held-out edges": 4, "Known edges in top 500": 1}).to_string())
+
+
+if __name__ == "__main__":
+    main()

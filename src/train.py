@@ -291,6 +291,8 @@ def main():
     parser.add_argument("--model", choices=["sigma", "tf_only", "null", "shared"], required=True,
                         help="shared = sigma programs (plus free components) without TF effects")
     parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--regulators", type=Path, default=PROJECT_ROOT / "data" / "tf_list.txt",
+                        help="perturbation targets modeled as regulators (one per line)")
     parser.add_argument("--adata", type=Path, default=PROJECT_ROOT / "data" / "adata_filt.h5ad")
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--holdout", type=float, default=0.0)
@@ -352,7 +354,7 @@ def main():
 
     import anndata as ad
     adata = ad.read_h5ad(args.adata)
-    regulators = (PROJECT_ROOT / "data" / "tf_list.txt").read_text().split()
+    regulators = args.regulators.read_text().split()
     data = GRNData.from_anndata(adata, regulators, size_factor=args.size_factor).to(args.device)
     holdout_labels = adata.obs[args.holdout_guide_key].astype(str).to_numpy() if args.holdout_by == "guide" else None
     guide = guide_tf = guide_names = None

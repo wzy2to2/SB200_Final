@@ -1,17 +1,76 @@
-# Inferring Transcriptional Regulatory Network from Perturbation Data
+# Inferring Transcriptional Regulatory Networks from CRISPRi Knockdown Data
 
-This repository contains the prepared inputs, model code, and evaluation
-notebooks for developing and comparing gene regulatory network models
-from E.coli Perturb-seq data. 
+Code, fitted models and figures for our SB200 final project (Zhilei Bei and Yutong Zhou). We fit a
+negative binomial model to a genome-wide CRISPRi screen in *E. coli* (10,209 lineages, 3,936 genes, 186 TF
+knockdowns) and test how well it recovers the TF–gene interactions recorded in RegulonDB. We compare it with
+DESeq2, with a version guided by known regulatory signs, and with a version that adds sigma-factor programs.
 
-The current state of the sigma + TF negative binomial model, its results and
-next steps are written up in [`docs/baseline_report.md`](docs/baseline_report.md).
-The later variants and ablations, the bottlenecks and ranked next steps are in
-[`docs/status_report.html`](docs/status_report.html). Cell-level TF activity
-designs and the signed G prior are summarized, with run commands, in
-[`docs/activity_prior_report.md`](docs/activity_prior_report.md).
+## Reproducing the report
 
-## Repository contents
+All report figures and tables can be redrawn from fitted models committed in `results/`; the raw counts are
+not needed for this step. Install the environment (see [Environment](#environment)), then run from the
+repository root:
+
+```bash
+python reproducibility/report_figures.py                     # Figures 1, 2, 5 and Table 1 (about 1 minute)
+jupyter nbconvert --to notebook --execute reproducibility/Fig3.ipynb --output Fig3.ipynb   # Figure 3
+jupyter nbconvert --to notebook --execute reproducibility/Fig4.ipynb --output Fig4.ipynb   # Figure 4
+python src/evaluate_edges.py results/grn_tf_only_total.pt results/grn_tf_only_total_gprior.pt \
+    --out results/edge_metrics_table2.csv                    # Table 2
+```
+
+| Report item | What it shows | Produced by | Output |
+|---|---|---|---|
+| Figure 1 | Ranking by effect size selects barely expressed genes | `reproducibility/report_figures.py` | `reproducibility/Fig1.png` |
+| Figure 2 (central) | Known edges among the top-ranked pairs: TF-only model, DESeq2, sigma-factor model | `reproducibility/report_figures.py` | `reproducibility/Fig2.png` |
+| Figure 3 | GalR: effects and Wald z-scores of its known targets | `reproducibility/Fig3.ipynb` | `reproducibility/Fig3.png` |
+| Figure 4 | Which TFs fill the top 1,000 pairs, and what kind of edges they are | `reproducibility/Fig4.ipynb` | `reproducibility/Fig4a.png`, `Fig4b.png` |
+| Figure 5 | What the sigma term absorbs from two broad responses | `reproducibility/report_figures.py` | `reproducibility/Fig5.png` |
+| Table 1 | AUPRC and top-500 recovery for each ranking | `reproducibility/report_figures.py` (printed) | standard output |
+| Table 2 | Effect of the signed prior on validation, held-out and all edges | `src/evaluate_edges.py` (rows 1–2); the strong-prior row comes from the prior search in `experiments/g_prior_search/` on the `G_prior` branch | `results/edge_metrics_table2.csv` |
+
+The fitted models these scripts read:
+
+| File | Model |
+|---|---|
+| `results/grn_tf_only_total.pt`, `_wald.pt` | TF-only model (total-count size factors) and its Wald z-scores |
+| `results/sigma_programs_total.pt` | Sigma-factor model, step 1: one mixture of seven sigma programs per knockdown |
+| `results/grn_tf_on_sigma_total.pt`, `_wald.pt` | Sigma-factor model, step 2: TF effects refitted with the step-1 programs as a fixed offset |
+| `results/grn_tf_only_total_gprior.pt`, `_wald.pt` | TF-only model with the signed RegulonDB prior |
+| `results/grn_sigma_total.pt` | Sigma-factor model as proposed, with one mixture per lineage (Section 3.2 explains why it was replaced) |
+| `results/deseq2.csv` | DESeq2 baseline (significant pairs, adjusted p < 0.05) |
+| `results/control_mean_total.csv` | Mean normalized count of each gene in the 782 control lineages (used by Figure 1) |
+
+### Refitting the models from the raw counts
+
+The screen is unpublished, so its AnnData file is not included; with a copy at `data/adata_filt.h5ad`
+(see [Data](#data)) and preferably a GPU, these commands refit the models above:
+
+```bash
+# TF-only model and its Wald z-scores
+python src/train.py --model tf_only --size_factor total --out results/grn_tf_only_total.pt --steps2 20000
+python src/uncertainty.py results/grn_tf_only_total.pt
+
+# sigma-factor model: (1) programs and per-knockdown mixtures without TF effects, (2) TF effects on top
+python src/train.py --model shared --size_factor total --w_level perturbation --steps1 5000 --steps2 2000 \
+    --out results/sigma_programs_total.pt
+python src/train.py --model tf_only --size_factor total --offset_from results/sigma_programs_total.pt \
+    --out results/grn_tf_on_sigma_total.pt --steps2 20000
+python src/uncertainty.py results/grn_tf_on_sigma_total.pt
+
+# sigma-factor model as proposed, one mixture per lineage, fitted jointly
+python src/train.py --model sigma --size_factor total --steps1 5000 --steps2 20000 --out results/grn_sigma_total.pt
+
+# TF-only model with the signed prior: see results/logs/run_20261201.sh
+
+# recompute the control means, then redraw
+python reproducibility/report_figures.py --write-control-means
+```
+
+Fits use a fixed seed, but results can differ slightly between machines (for example between GPUs), so a
+refit may change reported numbers in the last digit.
+
+## Repository layout
 
 - `src/`: GRN model (`model.py`), data loading (`data.py`), dispersion
   estimation (`dispersion.py`), training (`train.py`), Wald uncertainty for the
@@ -38,14 +97,18 @@ designs and the signed G prior are summarized, with run commands, in
   the attribution of predicted edges to direct, indirect, polar, ppGpp, sigmulon
   and stress-downstream references. Shared code is in `src/interpretation.py`;
   the reference networks other than `data/tf_network.csv` are in `data/reference/`.
-- `reproducibility/`: notebooks that redraw paper figures (`Fig3.ipynb` → `Fig3.png`,
-  galR W and Wald z distributions with the ranks of its targets; `Fig4.ipynb` →
-  `Fig4a.png`, `Fig4b.png`, the top-1,000 composition and attribution).
+- `reproducibility/`: one script or notebook per report figure and its output
+  (`report_figures.py` → `Fig1.png`, `Fig2.png`, `Fig5.png` and Table 1;
+  `Fig3.ipynb` → `Fig3.png`, galR W and Wald z distributions with the ranks of its
+  targets; `Fig4.ipynb` → `Fig4a.png`, `Fig4b.png`, the top-1,000 composition and
+  attribution).
 - `tests/check_model.py`: quick checks of the model code.
 - `docs/`: implementation plan, baseline report, status report (all variants
   and results) and the working presentation draft (`presentation_draft.html`);
   `docs/figures/` holds slide figures, their captions (`captions.md`) and the
-  scripts that draw them (`make_figures.py`, `make_schematic.py`).
+  scripts that draw them (`make_figures.py`, `sigma_diagnostics.py` for the
+  sigma-factor model, `make_schematic.py`).
+
 
 ## Environment
 
@@ -79,7 +142,12 @@ adata.obs["target"] = adata.obs["target"].astype(str).replace({"ydfh": "rspr"}).
 adata[adata.obs["target"].isin(tfs + ["nontargeting"])].copy().write_h5ad("data/adata_filt.h5ad")
 ```
 
-## Fitting models
+## Further analyses (not in the report)
+
+The commands below reproduce the other variants we tried and the slide figures. Working notes, the
+status report and the presentation draft are in `docs/`.
+
+### Fitting models
 
 Run from the repository root:
 
@@ -160,13 +228,16 @@ factor or depth slope. `python src/train.py --help` lists all options. Each chec
 TF–gene weights in `state_dict['W']` (genes × TFs, positive = activation),
 the same format as `results/grn_lasso.pt`.
 
-## Figures
+### Slide figures
 
-`python docs/figures/make_figures.py` redraws the slide figures from the fitted
-models and prints the numbers quoted in `docs/figures/captions.md`;
+`python docs/figures/make_figures.py` (add `--variant total` for the total-count
+fits used in the report) redraws the slide figures from the fitted models and
+prints the numbers quoted in `docs/figures/captions.md`;
+`python docs/figures/sigma_diagnostics.py` draws the sigma-factor diagnostics
+(`docs/figures/total/fig12*`–`fig14c`);
 `python docs/figures/make_schematic.py` draws the activity-matrix schematic.
 
-## Comparison notebook
+### Comparison notebook
 
 Start Jupyter from the repository root, open `notebooks/comparison.ipynb`, and
 run its cells in order. The notebook expects these local files:
@@ -184,7 +255,7 @@ results/grn_sigma.pt
 results/holdout/grn_{null,tf_only,sigma}_ho.pt
 ```
 
-## Evaluation
+### Evaluation
 
 Candidate edges are all TF-gene pairs except self-regulatory pairs.
 The reference is read from `data/tf_network.csv`. AUPRC (average precision)

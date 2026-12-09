@@ -1,6 +1,6 @@
 """Slide figures for the current model state. Run from the repo root:
     python docs/figures/make_figures.py
-Writes docs/figures/fig{1,2,3,4,6,7,8,9}_*.png (16:9; fig5 comes from make_schematic.py)
+Writes docs/figures/fig{1,2,3,4,6,7,8,9,10}_*.png (16:9; fig5 comes from make_schematic.py)
 and prints the numbers quoted in docs/figures/captions.md. fig7 needs
 results/holdout/heldout_gain_guide.csv from src/heldout.py and is skipped without it.
 """
@@ -45,7 +45,14 @@ def new_figure():
     return fig, ax
 
 
-def load():
+VARIANTS = {  # size factors -> (TF-only fit, sigma + TF fit per colony, TF-only on per-knockdown sigma programs)
+    "ratio": ("grn_tf_only", "grn_sigma", None),
+    "total": ("grn_tf_only_total", "grn_sigma_total", "grn_tf_on_sigma_total"),
+}
+VIOLET_LIGHT = "#a99ce6"
+
+
+def load(variant="ratio"):
     adata = ad.read_h5ad(ROOT / "data" / "adata_filt.h5ad")
     genes = pd.Index(adata.var_names.astype(str))
     regs = (ROOT / "data" / "tf_list.txt").read_text().split()
@@ -64,10 +71,16 @@ def load():
     def aligned(m, ckpt):
         return pd.DataFrame(m, index=ckpt["gene_names"], columns=ckpt["regulator_names"]).loc[genes, regs].to_numpy()
 
-    tf = torch.load(ROOT / "results" / "grn_tf_only.pt", weights_only=False)
-    wald = torch.load(ROOT / "results" / "grn_tf_only_wald.pt", weights_only=False)
-    sigma = torch.load(ROOT / "results" / "grn_sigma.pt", weights_only=False)
-    data = GRNData.from_anndata(adata, regs)
+    tf_name, sigma_name, sigma_k_name = VARIANTS[variant]
+    tf = torch.load(ROOT / "results" / f"{tf_name}.pt", weights_only=False)
+    wald = torch.load(ROOT / "results" / f"{tf_name}_wald.pt", weights_only=False)
+    sigma_path = ROOT / "results" / f"{sigma_name}.pt"
+    sigma = torch.load(sigma_path, weights_only=False) if sigma_path.exists() else None
+    data = GRNData.from_anndata(adata, regs, size_factor=variant)
+    sigma_k_z = None
+    if sigma_k_name and (ROOT / "results" / f"{sigma_k_name}_wald.pt").exists():
+        wk = torch.load(ROOT / "results" / f"{sigma_k_name}_wald.pt", weights_only=False)
+        sigma_k_z = np.nan_to_num(aligned(wk["z"], wk), nan=0.0)
     ctrl = data.is_control.numpy()
     norm = data.counts.numpy()[ctrl] / np.exp(data.log_s.numpy()[ctrl])[:, None]
     return dict(
@@ -75,7 +88,12 @@ def load():
         effect=aligned(tf["state_dict"]["W"].numpy(), tf),            # a_j G_jg, natural log, + = activation
         z=np.nan_to_num(aligned(wald["z"], wald), nan=0.0),
         significant=(np.nan_to_num(aligned(wald["padj"], wald), nan=1.0) < 0.05) & allowed, regs=regs,
-        W=sigma["params"]["W"].numpy(), sigma_names=sigma["sigma_names"],
+        sigma_k_z=sigma_k_z,
+        tf_nll=tf["history"][-1]["nll_per_entry"], tf_W=aligned(tf["state_dict"]["W"].numpy(), tf),
+        sigma_nll=None if sigma is None else sigma["history"][-1]["nll_per_entry"],
+        sigma_W=None if sigma is None else aligned(sigma["state_dict"]["W"].numpy(), sigma),
+        W=None if sigma is None else sigma["params"]["W"].numpy(),
+        sigma_names=None if sigma is None else sigma["sigma_names"],
         log_s=data.log_s.numpy(), strain=data.strain.numpy(), strain_names=data.strain_names,
         ctrl_mean=norm.mean(0), n_ctrl=int(ctrl.sum()),
     )
@@ -123,16 +141,17 @@ def fig2_edge_recovery(d):
     return stats
 
 
-def fig6_cumulative_hits(d, k_max=500):
+def fig6_cumulative_hits(d, k_max=500, show_z=True, show_sigma=False, name="fig6_cumulative_hits"):
     allowed, gt = d["allowed"], d["gt"]
     hit = np.isfinite(gt[allowed])
     prevalence = hit.mean()
     ks = np.arange(1, k_max + 1)
     fig, ax = new_figure()
     stats = {}
-    for label, w, color in [("DESeq2", d["deseq"], AQUA),
-                            ("TF-only, |Wald z|", d["z"], BLUE),
-                            ("TF-only, |log FC|", d["effect"], ORANGE)]:
+    rankings = [("DESeq2", d["deseq"], AQUA)] + ([("TF-only, |Wald z|", d["z"], BLUE)] if show_z else []) + \
+        [("TF-only, |log FC|", d["effect"], ORANGE)] + \
+        ([("Sigma per knockdown, |Wald z|", d["sigma_k_z"], VIOLET)] if show_sigma else [])
+    for label, w, color in rankings:
         order = np.argsort(-np.abs(w[allowed]), kind="stable")[:k_max]
         cum = np.cumsum(hit[order])
         ax.step(np.r_[0, ks], np.r_[0, cum], where="post", color=color, label=label)
@@ -141,34 +160,83 @@ def fig6_cumulative_hits(d, k_max=500):
     stats[f"fig6 hits in top {k_max}, random expected"] = round(k_max * prevalence, 1)
     ax.set(xlim=(0, k_max), ylim=(0, None), xlabel="Top K TF–gene pairs (ranked by score)",
            ylabel="Cumulative RegulonDB edges", title="RegulonDB edges among top-ranked TF–gene pairs")
-    ax.legend(loc="upper left", title="Ranking method", title_fontsize=13, alignment="left")
-    fig.savefig(OUT / "fig6_cumulative_hits.png")
+    if show_sigma:  # the extra line crowds the upper left; the lower right is empty above the |log FC| line
+        ax.legend(loc="lower right", bbox_to_anchor=(1.0, 0.09))
+    else:
+        ax.legend(loc="upper left", title="Ranking method", title_fontsize=13, alignment="left")
+    fig.savefig(OUT / f"{name}.png")
     plt.close(fig)
-    return stats
+    if show_sigma:
+        return {k: v for k, v in stats.items() if "igma" in k}
+    return stats if show_z else {}
 
 
-def fig3_target_expression(d):
+def fig6c_cumulative_hits_sigma(d):
+    """Figure 6 with the sigma-factor models added (needs the total-count fits)."""
+    if d["sigma_k_z"] is None:
+        print("fig6c skipped: sigma-factor fits not available for these size factors")
+        return {}
+    return fig6_cumulative_hits(d, show_sigma=True, name="fig6c_cumulative_hits_sigma")
+
+
+def fig6b_cumulative_hits_logfc(d):
+    """Figure 6 without the Wald z line, for a slide that comes before Wald z is introduced."""
+    return fig6_cumulative_hits(d, show_z=False, name="fig6b_cumulative_hits_logfc")
+
+
+def fig3_target_expression(d, show_z=True, show_deseq=True, show_sigma=False, name="fig3_target_expression"):
     allowed = d["allowed"]
     gene_of = np.broadcast_to(np.arange(allowed.shape[0])[:, None], allowed.shape)[allowed]
-    logmean = np.log10(np.clip(d["ctrl_mean"], 1e-3, None))
+    logmean = np.log10(np.clip(np.asarray(d["ctrl_mean"], dtype=np.float64), 1e-3, None))  # float32 would put clipped genes below -3
     bins = np.linspace(-3, 3, 37)
     fig, ax = new_figure()
     ax.hist(logmean, bins=bins, density=True, color=FILL, label="All genes")
     stats = {"fig3 genes": len(logmean), "fig3 median all genes": float(f"{10 ** np.median(logmean):.2g}")}
-    for label, w, color in [("Top 5,000, |log FC|", d["effect"], ORANGE), ("Top 5,000, |Wald z|", d["z"], BLUE)]:
+    rankings = [("Top 5,000, |log FC|", d["effect"], ORANGE)] + ([("Top 5,000, |Wald z|", d["z"], BLUE)] if show_z else []) \
+        + ([("Top 5,000, DESeq2", d["deseq"], AQUA)] if show_deseq else []) \
+        + ([("Top 5,000, sigma per knockdown, |Wald z|", d["sigma_k_z"], VIOLET)] if show_sigma else [])
+    short = {"Top 5,000, |log FC|": "TF-only, |log FC|", "Top 5,000, |Wald z|": "TF-only, |Wald z|",
+             "Top 5,000, DESeq2": "DESeq2", "Top 5,000, sigma per knockdown, |Wald z|": "Sigma per knockdown, |Wald z|",
+             "Top 5,000, sigma per colony, |log FC|": "Sigma per colony, |log FC|"}
+    for label, w, color in rankings:
         v = logmean[gene_of[np.argsort(-np.abs(w[allowed]), kind="stable")[:5000]]]
-        ax.hist(v, bins=bins, density=True, histtype="step", lw=2.5, color=color, label=label)
+        ax.hist(v, bins=bins, density=True, histtype="step", lw=2.5, color=color,
+                label=short[label] if show_sigma else label)
         stats[f"fig3 median {label}"] = float(f"{10 ** np.median(v):.2g}")
     ax.set(xlim=(-3, 3), xlabel="Mean expression in controls (log$_{10}$ normalized counts)", ylabel="Density",
            title="Expression of target genes in top-ranked TF–gene pairs")
     ax.set_xticks(range(-3, 4))
-    ax.legend(loc="upper right")
-    fig.savefig(OUT / "fig3_target_expression.png")
+    if show_sigma:
+        ax.set_ylim(0, ax.get_ylim()[1] * 1.75)
+        ax.legend(loc="upper center", ncol=2, fontsize=12, title="Target genes of the top 5,000 pairs, by",
+                  title_fontsize=12, columnspacing=1.2)
+    else:
+        ax.legend(loc="upper right")
+    fig.savefig(OUT / f"{name}.png")
     plt.close(fig)
-    return stats
+    if show_sigma:
+        return {k: v for k, v in stats.items() if "sigma" in k}
+    return stats if show_z else {k: v for k, v in stats.items() if "DESeq2" in k}
+
+
+def fig3c_target_expression_sigma(d):
+    """Figure 3 with the sigma-factor models added (needs the total-count fits)."""
+    if d["sigma_k_z"] is None:
+        print("fig3c skipped: sigma-factor fits not available for these size factors")
+        return {}
+    return fig3_target_expression(d, show_sigma=True, name="fig3c_target_expression_sigma")
+
+
+def fig3b_target_expression_logfc(d):
+    """Figure 3 with DESeq2 in place of the Wald z curve, for a slide that comes before Wald z
+    is introduced. DESeq2's top 5,000 pairs are its significant pairs with the largest |log2 FC|."""
+    return fig3_target_expression(d, show_z=False, show_deseq=True, name="fig3b_target_expression_logfc")
 
 
 def fig4_fecI_weight(d):
+    if d["W"] is None:
+        print("fig4 skipped: no sigma + TF fit for these size factors")
+        return {}
     w = d["W"][:, d["sigma_names"].index("feci")]
     x = d["log_s"] / np.log(2)
     fig, ax = new_figure()
@@ -256,11 +324,87 @@ def fig9_per_tf_ap(d):
     return {"fig9 TFs": len(ours), "fig9 Wald z higher": better, "fig9 DESeq2 higher": int((ours.ap < theirs.ap).sum())}
 
 
+def fig10_top_pairs_by_tf(d, k=1000, n_tfs=8):
+    allowed, known = d["allowed"], np.isfinite(d["gt"]) & d["allowed"]
+    g, j = np.nonzero(allowed)
+    order = np.argsort(-np.abs(d["z"][allowed]), kind="stable")[:k]
+    tf_idx, is_known = j[order], known[g[order], j[order]]
+    counts = np.bincount(tf_idx, minlength=len(d["regs"]))
+    top = np.argsort(-counts)[:n_tfs]
+    hits = np.array([is_known[tf_idx == t].sum() for t in top])
+    names = [d["regs"][t] for t in top]
+    pretty = {"racr": "RacR", "iscr": "IscR", "metj": "MetJ", "pdhr": "PdhR", "fis": "Fis", "nrdr": "NrdR",
+              "fur": "Fur", "lrp": "Lrp", "hns": "H-NS", "crp": "CRP", "ihfa": "IhfA", "mqsa": "MqsA"}
+    labels = [pretty.get(n, n) for n in names]
+    fig, ax = new_figure()
+    y = np.arange(n_tfs)[::-1]
+    ax.barh(y, counts[top], color=FILL, height=0.66, label="Not a known edge")
+    ax.barh(y, hits, color=BLUE, height=0.66, label="Known RegulonDB edge")
+    for yi, c, h in zip(y, counts[top], hits):
+        ax.text(c + 2, yi, f"{h} of {c} known", va="center", color=INK2, fontsize=12.5)
+    ax.set_yticks(y, labels)
+    ax.set(xlim=(0, counts[top].max() * 1.32), xlabel=f"TF–gene pairs among the top {k:,} (ranked by |Wald z|)",
+           title=f"A few TFs fill the top {k:,} pairs")
+    ax.grid(axis="y", visible=False)
+    ax.legend(loc="lower right")
+    fig.savefig(OUT / "fig10_top_pairs_by_tf.png")
+    plt.close(fig)
+    first5 = counts[top[:5]].sum()
+    return {"fig10 pairs from top 5 TFs": int(first5), "fig10 known among them": int(hits[:5].sum()),
+            **{f"fig10 {labels[i]}": f"{hits[i]}/{counts[top[i]]}" for i in range(n_tfs)}}
+
+
+def fig11_sigma_fit_vs_recovery(d):
+    if d["sigma_W"] is None:
+        print("fig11 skipped: no sigma + TF fit for these size factors")
+        return {}
+    labels = ["TF-only", "Sigma + TF\n(mixture per colony)"]
+    nll = [d["tf_nll"], d["sigma_nll"]]
+    ap = [auprc(w, d["allowed"], d["gt"])[0] for w in (d["tf_W"], d["sigma_W"])]
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=SIZE, layout="constrained")
+    fig.get_layout_engine().set(w_pad=0.3, h_pad=0.2)
+    # NLL differences are small relative to the value, so show points on a zoomed axis (no bars from zero)
+    ax1.scatter([0, 1], nll, s=260, color=[BLUE, ORANGE], zorder=3)
+    for x, v in zip([0, 1], nll):
+        ax1.text(x, v + 0.0012, f"{v:.4f}", ha="center", va="bottom", color=INK2, fontsize=14)
+    ax1.set_ylim(min(nll) - 0.004, max(nll) + 0.005)
+    ax1.set_xlim(-0.6, 1.6)
+    bars = ax2.bar([0, 1], ap, color=[BLUE, ORANGE], width=0.6)
+    for b, v in zip(bars, ap):
+        ax2.text(b.get_x() + b.get_width() / 2, v, f"{v:.4f}", ha="center", va="bottom", color=INK2, fontsize=14)
+    ax2.set_ylim(0, max(ap) * 1.25)
+    ax2.set_xlim(-0.6, 1.6)
+    rand = np.isfinite(d["gt"][d["allowed"]]).mean()
+    ax2.axhline(rand, color=MUTED, lw=1.2, ls="--", label="Random ranking")
+    ax2.legend(loc="upper right", fontsize=12)
+    for ax, title in [(ax1, "Fit to the counts\n(NLL per count, lower is better)"),
+                      (ax2, "Recovery of known edges\n(AUPRC, higher is better)")]:
+        ax.set_xticks([0, 1], labels)
+        ax.set_title(title, fontsize=15)
+        ax.grid(axis="x", visible=False)
+    fig.savefig(OUT / "fig11_sigma_fit_vs_recovery.png")
+    plt.close(fig)
+    return {"fig11 NLL TF-only": round(nll[0], 4), "fig11 NLL sigma": round(nll[1], 4),
+            "fig11 AUPRC TF-only": round(ap[0], 4), "fig11 AUPRC sigma": round(ap[1], 4)}
+
+
 def main():
-    d = load()
+    global OUT
+    import argparse
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--variant", choices=list(VARIANTS), default="ratio",
+                        help="size factors of the fits to draw; 'total' writes to docs/figures/total/")
+    args = parser.parse_args()
+    if args.variant != "ratio":
+        OUT = OUT / args.variant
+        OUT.mkdir(exist_ok=True)
+    d = load(args.variant)
     stats = {"control cells": d["n_ctrl"]}
-    for fn in (fig1_effects_vs_deseq2, fig2_edge_recovery, fig3_target_expression, fig4_fecI_weight,
-               fig6_cumulative_hits, fig7_heldout_gain, fig8_edge_fate, fig9_per_tf_ap):
+    for fn in (fig1_effects_vs_deseq2, fig2_edge_recovery, fig3_target_expression, fig3b_target_expression_logfc,
+               fig4_fecI_weight,
+               fig6_cumulative_hits, fig6b_cumulative_hits_logfc, fig6c_cumulative_hits_sigma,
+               fig3c_target_expression_sigma, fig7_heldout_gain, fig8_edge_fate, fig9_per_tf_ap, fig10_top_pairs_by_tf,
+               fig11_sigma_fit_vs_recovery):
         stats.update(fn(d))
     for k, v in stats.items():
         print(f"{k}: {v}")
