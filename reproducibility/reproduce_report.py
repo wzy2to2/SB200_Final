@@ -30,7 +30,7 @@ import pandas as pd
 import torch
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "docs" / "figures"))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 import make_figures as mf  # noqa: E402  (also puts src/ on the path)
 import sigma_diagnostics as sd  # noqa: E402
 from evaluate import auprc, candidate_masks, scale_per_regulator  # noqa: E402

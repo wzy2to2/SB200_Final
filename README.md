@@ -86,10 +86,11 @@ refit may change reported numbers in the last digit.
 
 ## Repository layout
 
-- `reproducibility/`: one script or notebook per report figure and table, with its output
+- `reproducibility/`: the code for every report figure and table, with its output
   (`reproduce_report.py` → `Fig1.png`, `Fig2.png`, `Fig5.png`, Tables 1 and 2 and the Section 5 numbers;
   `Fig3.ipynb` → `Fig3.png`, the GalR example; `Fig4.ipynb` → `Fig4a.png`, `Fig4b.png`, the top-1,000
-  composition and attribution).
+  composition and attribution), and the plotting scripts for the presentation figures (`make_figures.py`,
+  `sigma_diagnostics.py`, `make_schematic.py`), whose plotting functions `reproduce_report.py` reuses.
 - `src/`: the model (`model.py`), data loading (`data.py`), dispersion estimation (`dispersion.py`), training
   (`train.py`), Wald standard errors and adjusted p-values (`uncertainty.py`), the rank-3 shared programs of
   Section 5 (`global_program.py`), RegulonDB parsing (`regulondb.py`), the signed prior on G and the split of
@@ -104,9 +105,8 @@ refit may change reported numbers in the last digit.
 - `notebooks/`: data preparation (`data_preparation.ipynb`), case studies of regulons the model recovers
   (`case_studies.ipynb`), and the attribution of top predictions (`edge_attribution.ipynb`).
 - `tests/check_model.py`: checks of the model, Wald and prior code on a subset of the data (needs `data/adata_filt.h5ad`; about 1 minute).
-- `docs/`: the cell-level activity and signed-prior experiments (`activity_prior_report.md`), and
-  `docs/figures/`, the presentation figures with the scripts that draw them (`make_figures.py`,
-  `sigma_diagnostics.py`, `make_schematic.py`); `reproduce_report.py` reuses their plotting functions.
+- `docs/`: the cell-level activity and signed-prior experiments (`activity_prior_report.md`), and the
+  presentation figures with their captions (`docs/figures/`).
 
 Superseded material (fits with median-of-ratios size factors, the first comparison notebook, held-out-guide
 and split-half analyses, and working notes) is kept on the branch `archive/pre-cleanup`.
@@ -175,9 +175,10 @@ offset computed with a different size factor or depth slope. Each checkpoint sto
 
 ### Presentation figures
 
-`python docs/figures/make_figures.py` and `python docs/figures/sigma_diagnostics.py` redraw the presentation
-figures in `docs/figures/total/` from the committed fits (`make_figures.py` also needs `data/adata_filt.h5ad`)
-and print the numbers behind them; `python docs/figures/make_schematic.py` draws the activity-matrix schematic.
+`python reproducibility/make_figures.py` and `python reproducibility/sigma_diagnostics.py` redraw the
+presentation figures in `docs/figures/` from the committed fits (`make_figures.py` also needs
+`data/adata_filt.h5ad`) and print the numbers behind them; `python reproducibility/make_schematic.py` draws the
+activity-matrix schematic.
 
 ### Evaluation details
 

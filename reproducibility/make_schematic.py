@@ -1,5 +1,5 @@
 """Schematic of three ways to constrain the TF activity matrix A. Run from the repo root:
-    python docs/figures/make_schematic.py
+    python reproducibility/make_schematic.py
 Writes docs/figures/fig5_activity_schematic.png (16:9).
 """
 
@@ -12,7 +12,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 from matplotlib.patches import Rectangle  # noqa: E402
 
-OUT = Path(__file__).resolve().parent
+OUT = Path(__file__).resolve().parents[1] / "docs" / "figures"
 INK, INK2, MUTED, GRID = "#0b0b0b", "#52514e", "#8a8984", "#e4e3df"
 ACT_FILL, ACT_EDGE = "#dbe8f8", "#2a78d6"     # activity a_j
 CHG_FILL, CHG_EDGE = "#fbdccd", "#eb6834"     # learned change under a knockdown
