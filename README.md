@@ -87,10 +87,9 @@ refit may change reported numbers in the last digit.
 ## Repository layout
 
 - `reproducibility/`: the code for every report figure and table, with its output
-  (`reproduce_report.py` → `Fig1.png`, `Fig2.png`, `Fig5.png`, Tables 1 and 2 and the Section 5 numbers;
-  `Fig3.ipynb` → `Fig3.png`, the GalR example; `Fig4.ipynb` → `Fig4a.png`, `Fig4b.png`, the top-1,000
-  composition and attribution), and the plotting scripts for the presentation figures (`make_figures.py`,
-  `sigma_diagnostics.py`, `make_schematic.py`), whose plotting functions `reproduce_report.py` reuses.
+  (`reproduce_report.py` → `Fig1.png`, `Fig2.png`, `Fig5.png`, Tables 1 and 2 and the Section 5 numbers, with
+  the plotting code in `plotting.py`; `Fig3.ipynb` → `Fig3.png`, the GalR example; `Fig4.ipynb` → `Fig4a.png`,
+  `Fig4b.png`, the top-1,000 composition and attribution).
 - `src/`: the model (`model.py`), data loading (`data.py`), dispersion estimation (`dispersion.py`), training
   (`train.py`), Wald standard errors and adjusted p-values (`uncertainty.py`), the rank-3 shared programs of
   Section 5 (`global_program.py`), RegulonDB parsing (`regulondb.py`), the signed prior on G and the split of
@@ -105,11 +104,11 @@ refit may change reported numbers in the last digit.
 - `notebooks/`: data preparation (`data_preparation.ipynb`), case studies of regulons the model recovers
   (`case_studies.ipynb`), and the attribution of top predictions (`edge_attribution.ipynb`).
 - `tests/check_model.py`: checks of the model, Wald and prior code on a subset of the data (needs `data/adata_filt.h5ad`; about 1 minute).
-- `figures/`: the presentation figures and their captions (`captions.md`).
 
 Superseded material (fits with median-of-ratios size factors, the first comparison notebook, held-out-guide
-and split-half analyses, working notes, and the report on the cell-level activity and signed-prior experiments,
-`docs/activity_prior_report.md`) is kept on the branch `archive/pre-cleanup`.
+and split-half analyses, working notes, the report on the cell-level activity and signed-prior experiments,
+`docs/activity_prior_report.md`, and the presentation figures with their captions and plotting scripts) is kept
+on the branch `archive/pre-cleanup`.
 
 ## Environment
 
@@ -173,13 +172,6 @@ and `--model shared` with `--extra_components` (sigma programs plus free compone
 `uncertainty.py --cluster_key spacer` gives guide-clustered standard errors. `--offset_from` refuses an
 offset computed with a different size factor or depth slope. Each checkpoint stores the TF–gene weights in
 `state_dict['W']` (genes × TFs, positive = activation).
-
-### Presentation figures
-
-`python reproducibility/make_figures.py` and `python reproducibility/sigma_diagnostics.py` redraw the
-presentation figures in `figures/` from the committed fits (`make_figures.py` also needs
-`data/adata_filt.h5ad`) and print the numbers behind them; `python reproducibility/make_schematic.py` draws the
-activity-matrix schematic.
 
 ### Evaluation details
 

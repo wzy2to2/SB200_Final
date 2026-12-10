@@ -31,8 +31,8 @@ import torch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import make_figures as mf  # noqa: E402  (also puts src/ on the path)
-import sigma_diagnostics as sd  # noqa: E402
+sys.path.insert(0, str(ROOT / "src"))
+import plotting  # noqa: E402
 from evaluate import auprc, candidate_masks, scale_per_regulator  # noqa: E402
 from g_prior import signed_network, split_signed_edges  # noqa: E402
 from regulondb import edge_matrix  # noqa: E402
@@ -186,11 +186,10 @@ def main():
     if args.write_control_means:
         write_control_means()
 
-    mf.OUT = sd.OUT = OUT
     d = load()
-    stats = mf.fig3_target_expression(d, name="Fig1")
-    stats.update(mf.fig6_cumulative_hits(d, show_sigma=True, name="Fig2"))
-    stats.update(sd.fig13d_absorbed_by_program(sd.load(), ("racr", "iscr"), "Fig5"))
+    stats = plotting.target_expression(d, OUT / "Fig1.png")
+    stats.update(plotting.known_among_top(d, OUT / "Fig2.png"))
+    stats.update(plotting.absorbed_by_program(plotting.load_sigma(), OUT / "Fig5.png"))
     print("wrote reproducibility/Fig1.png, Fig2.png, Fig5.png")
     for k, v in stats.items():
         print(f"  {k}: {v}")
