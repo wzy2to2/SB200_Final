@@ -142,10 +142,10 @@ def target_response(d, low_expression=0.1):
     means = pd.read_csv(CONTROL_MEANS, index_col="gene")["mean_normalized_count"]
     low = np.array([means[r] for r in d["regs"]]) < low_expression
     k_low, k_rest = known[:, low], known[:, ~low]
-    return {"interactions": int(known.sum()), "abs_z_above_3": int((az[known] > 3).sum()),
-            "abs_z_below_2": int((az[known] < 2).sum()), "low_tfs": int(low.sum()), "low_interactions": int(k_low.sum()),
-            "low_frac_above_3": float((az[:, low][k_low] > 3).mean()),
-            "other_frac_above_3": float((az[:, ~low][k_rest] > 3).mean())}
+    return {"interactions": int(known.sum()), "abs_z_below_2": int((az[known] < 2).sum()),
+            "low_tfs": int(low.sum()), "low_interactions": int(k_low.sum()),
+            "low_frac_detected": float((az[:, low][k_low] >= 2).mean()),
+            "other_frac_detected": float((az[:, ~low][k_rest] >= 2).mean())}
 
 def global_programs(d):
     """AUPRC over all RegulonDB interactions for the alternatives to sigma factor programs discussed in Section 5:
@@ -185,10 +185,9 @@ def main():
     print("\nTable 2")
     print(table2(d).round(4).to_string())
     r = target_response(d)
-    print(f"\nSection 5: {r['abs_z_above_3']} of {r['interactions']:,} RegulonDB interactions have |z| > 3 and "
-          f"{r['abs_z_below_2']:,} have |z| < 2; the {r['low_tfs']} TFs with fewer than 0.1 reads per control clone account "
-          f"for {r['low_interactions']} interactions, {r['low_frac_above_3']:.1%} of them with |z| > 3 "
-          f"(other TFs: {r['other_frac_above_3']:.1%})")
+    print(f"\nSection 5: {r['abs_z_below_2']:,} of {r['interactions']:,} RegulonDB interactions have |z| < 2; the "
+          f"{r['low_tfs']} TFs with fewer than 0.1 reads per control clone account for {r['low_interactions']} interactions, "
+          f"{r['low_frac_detected']:.1%} of them with |z| >= 2 (other TFs: {r['other_frac_detected']:.1%})")
     print("\nSection 5: shared programs and rescaling")
     print(global_programs(d).round(4).to_string())
 
