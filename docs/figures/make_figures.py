@@ -1,8 +1,8 @@
-"""Slide figures for the current model state. Run from the repo root:
+"""Slide figures for the total-count fits used in the report. Run from the repo root:
     python docs/figures/make_figures.py
-Writes docs/figures/fig{1,2,3,4,6,7,8,9,10}_*.png (16:9; fig5 comes from make_schematic.py)
-and prints the numbers quoted in docs/figures/captions.md. fig7 needs
-results/holdout/heldout_gain_guide.csv from src/heldout.py and is skipped without it.
+Writes docs/figures/total/fig{1,2,3,3b,3c,6,6b,6c,8,9,10}_*.png (16:9) and prints the numbers behind them.
+Needs data/adata_filt.h5ad. Figures 1 and 2 of the report reuse fig3_target_expression and fig6_cumulative_hits
+through reproducibility/reproduce_report.py, which does not need the raw data.
 """
 
 import sys
@@ -23,7 +23,7 @@ from data import GRNData  # noqa: E402
 from evaluate import auprc, per_regulator_ap  # noqa: E402
 from regulondb import edge_matrix  # noqa: E402
 
-OUT = ROOT / "docs" / "figures"
+OUT = ROOT / "docs" / "figures" / "total"
 SIZE = (8, 4.5)  # inches, 16:9
 INK, INK2, MUTED, GRID, FILL = "#0b0b0b", "#52514e", "#8a8984", "#e4e3df", "#d9d8d3"
 BLUE, ORANGE, AQUA, VIOLET = "#2a78d6", "#eb6834", "#1baf7a", "#6250d6"
@@ -45,14 +45,10 @@ def new_figure():
     return fig, ax
 
 
-VARIANTS = {  # size factors -> (TF-only fit, sigma + TF fit per colony, TF-only on per-knockdown sigma programs)
-    "ratio": ("grn_tf_only", "grn_sigma", None),
-    "total": ("grn_tf_only_total", "grn_sigma_total", "grn_tf_on_sigma_total"),
-}
 VIOLET_LIGHT = "#a99ce6"
 
 
-def load(variant="ratio"):
+def load():
     adata = ad.read_h5ad(ROOT / "data" / "adata_filt.h5ad")
     genes = pd.Index(adata.var_names.astype(str))
     regs = (ROOT / "data" / "tf_list.txt").read_text().split()
@@ -63,7 +59,7 @@ def load(variant="ratio"):
     for j, r in enumerate(regs):
         if r in gi:
             allowed[gi[r], j] = False
-    deseq = np.zeros(gt.shape)  # -log2FC on DESeq2's significant pairs, 0 elsewhere (as in comparison.ipynb)
+    deseq = np.zeros(gt.shape)  # -log2FC on DESeq2's significant pairs, 0 elsewhere
     for tf, t, l2fc in pd.read_csv(ROOT / "results" / "deseq2.csv")[["TF", "target", "log2FC"]].itertuples(index=False):
         if tf in ri and t in gi:
             deseq[gi[t], ri[tf]] = -l2fc
@@ -71,16 +67,11 @@ def load(variant="ratio"):
     def aligned(m, ckpt):
         return pd.DataFrame(m, index=ckpt["gene_names"], columns=ckpt["regulator_names"]).loc[genes, regs].to_numpy()
 
-    tf_name, sigma_name, sigma_k_name = VARIANTS[variant]
-    tf = torch.load(ROOT / "results" / f"{tf_name}.pt", weights_only=False)
-    wald = torch.load(ROOT / "results" / f"{tf_name}_wald.pt", weights_only=False)
-    sigma_path = ROOT / "results" / f"{sigma_name}.pt"
-    sigma = torch.load(sigma_path, weights_only=False) if sigma_path.exists() else None
-    data = GRNData.from_anndata(adata, regs, size_factor=variant)
-    sigma_k_z = None
-    if sigma_k_name and (ROOT / "results" / f"{sigma_k_name}_wald.pt").exists():
-        wk = torch.load(ROOT / "results" / f"{sigma_k_name}_wald.pt", weights_only=False)
-        sigma_k_z = np.nan_to_num(aligned(wk["z"], wk), nan=0.0)
+    tf = torch.load(ROOT / "results" / "grn_tf_only_total.pt", weights_only=False)
+    wald = torch.load(ROOT / "results" / "grn_tf_only_total_wald.pt", weights_only=False)
+    wk = torch.load(ROOT / "results" / "grn_tf_on_sigma_total_wald.pt", weights_only=False)
+    sigma_k_z = np.nan_to_num(aligned(wk["z"], wk), nan=0.0)
+    data = GRNData.from_anndata(adata, regs, size_factor="total")
     ctrl = data.is_control.numpy()
     norm = data.counts.numpy()[ctrl] / np.exp(data.log_s.numpy()[ctrl])[:, None]
     return dict(
@@ -89,12 +80,6 @@ def load(variant="ratio"):
         z=np.nan_to_num(aligned(wald["z"], wald), nan=0.0),
         significant=(np.nan_to_num(aligned(wald["padj"], wald), nan=1.0) < 0.05) & allowed, regs=regs,
         sigma_k_z=sigma_k_z,
-        tf_nll=tf["history"][-1]["nll_per_entry"], tf_W=aligned(tf["state_dict"]["W"].numpy(), tf),
-        sigma_nll=None if sigma is None else sigma["history"][-1]["nll_per_entry"],
-        sigma_W=None if sigma is None else aligned(sigma["state_dict"]["W"].numpy(), sigma),
-        W=None if sigma is None else sigma["params"]["W"].numpy(),
-        sigma_names=None if sigma is None else sigma["sigma_names"],
-        log_s=data.log_s.numpy(), strain=data.strain.numpy(), strain_names=data.strain_names,
         ctrl_mean=norm.mean(0), n_ctrl=int(ctrl.sum()),
     )
 
@@ -233,56 +218,6 @@ def fig3b_target_expression_logfc(d):
     return fig3_target_expression(d, show_z=False, show_deseq=True, name="fig3b_target_expression_logfc")
 
 
-def fig4_fecI_weight(d):
-    if d["W"] is None:
-        print("fig4 skipped: no sigma + TF fit for these size factors")
-        return {}
-    w = d["W"][:, d["sigma_names"].index("feci")]
-    x = d["log_s"] / np.log(2)
-    fig, ax = new_figure()
-    stats = {"fig4 median FecI weight": round(float(np.median(w)), 2),
-             "fig4 r(log(1-W), log s), all cells": round(float(np.corrcoef(np.log(1 - w), d["log_s"])[0, 1]), 2)}
-    for b, (name, color) in enumerate(zip(d["strain_names"], [INK2, VIOLET])):
-        m = d["strain"] == b
-        r = np.corrcoef(x[m], w[m])[0, 1]
-        ax.scatter(x[m], w[m], s=6, color=color, alpha=0.3, lw=0, rasterized=True,
-                   label=f"{name.upper()}  (r = {r:.2f})".replace("-", "\u2212"))
-        stats[f"fig4 {name} cells"] = int(m.sum())
-        stats[f"fig4 {name} r(W, log s)"] = round(float(r), 2)
-        stats[f"fig4 {name} median W"] = round(float(np.median(w[m])), 2)
-    ax.set(ylim=(0, 1), xlabel="Size factor (log$_2$)", ylabel="FecI weight",
-           title="FecI weight vs size factor (sigma + TF model)")
-    leg = ax.legend(loc="lower left", markerscale=3)
-    for h in leg.legend_handles:
-        h.set_alpha(1)
-    fig.savefig(OUT / "fig4_fecI_weight.png")
-    plt.close(fig)
-    return stats
-
-
-def fig7_heldout_gain(d, path=ROOT / "results" / "holdout" / "heldout_gain_guide.csv"):
-    if not path.exists():
-        print(f"fig7 skipped: {path} not found")
-        return {}
-    t = pd.read_csv(path).sort_values("gain_shrunk").reset_index(drop=True)
-    x = np.arange(len(t))
-    fig, ax = new_figure()
-    ax.axhline(0, color=MUTED, lw=1.2, ls="--", zorder=1)
-    ax.scatter(x, t["gain_raw"], s=14, color=ORANGE, lw=0, alpha=0.8, label="Raw effects", zorder=2)
-    ax.scatter(x, t["gain_shrunk"], s=14, color=BLUE, lw=0, label="Shrunk effects", zorder=3)
-    ax.set_yscale("symlog", linthresh=10)
-    ax.set(xlim=(-2, len(t) + 1), xlabel="TFs, ordered by gain with shrunk effects",
-           ylabel="Gain over no-effect model\n(nats per held-out colony)", title="Predicting knockdown colonies on new guides")
-    ax.set_xticks([])
-    ax.legend(loc="upper left", markerscale=1.6)
-    fig.savefig(OUT / "fig7_heldout_gain.png")
-    plt.close(fig)
-    return {"fig7 TFs": len(t), "fig7 better than null, raw": int((t["gain_raw"] > 0).sum()),
-            "fig7 better than null, shrunk": int((t["gain_shrunk"] > 0).sum()),
-            "fig7 median gain raw": round(float(t["gain_raw"].median()), 1),
-            "fig7 median gain shrunk": round(float(t["gain_shrunk"].median()), 1)}
-
-
 def fig8_edge_fate(d):
     allowed, known = d["allowed"], np.isfinite(d["gt"]) & d["allowed"]
     n_sig = d["significant"].sum(axis=0)
@@ -354,57 +289,13 @@ def fig10_top_pairs_by_tf(d, k=1000, n_tfs=8):
             **{f"fig10 {labels[i]}": f"{hits[i]}/{counts[top[i]]}" for i in range(n_tfs)}}
 
 
-def fig11_sigma_fit_vs_recovery(d):
-    if d["sigma_W"] is None:
-        print("fig11 skipped: no sigma + TF fit for these size factors")
-        return {}
-    labels = ["TF-only", "Sigma + TF\n(mixture per colony)"]
-    nll = [d["tf_nll"], d["sigma_nll"]]
-    ap = [auprc(w, d["allowed"], d["gt"])[0] for w in (d["tf_W"], d["sigma_W"])]
-    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=SIZE, layout="constrained")
-    fig.get_layout_engine().set(w_pad=0.3, h_pad=0.2)
-    # NLL differences are small relative to the value, so show points on a zoomed axis (no bars from zero)
-    ax1.scatter([0, 1], nll, s=260, color=[BLUE, ORANGE], zorder=3)
-    for x, v in zip([0, 1], nll):
-        ax1.text(x, v + 0.0012, f"{v:.4f}", ha="center", va="bottom", color=INK2, fontsize=14)
-    ax1.set_ylim(min(nll) - 0.004, max(nll) + 0.005)
-    ax1.set_xlim(-0.6, 1.6)
-    bars = ax2.bar([0, 1], ap, color=[BLUE, ORANGE], width=0.6)
-    for b, v in zip(bars, ap):
-        ax2.text(b.get_x() + b.get_width() / 2, v, f"{v:.4f}", ha="center", va="bottom", color=INK2, fontsize=14)
-    ax2.set_ylim(0, max(ap) * 1.25)
-    ax2.set_xlim(-0.6, 1.6)
-    rand = np.isfinite(d["gt"][d["allowed"]]).mean()
-    ax2.axhline(rand, color=MUTED, lw=1.2, ls="--", label="Random ranking")
-    ax2.legend(loc="upper right", fontsize=12)
-    for ax, title in [(ax1, "Fit to the counts\n(NLL per count, lower is better)"),
-                      (ax2, "Recovery of known edges\n(AUPRC, higher is better)")]:
-        ax.set_xticks([0, 1], labels)
-        ax.set_title(title, fontsize=15)
-        ax.grid(axis="x", visible=False)
-    fig.savefig(OUT / "fig11_sigma_fit_vs_recovery.png")
-    plt.close(fig)
-    return {"fig11 NLL TF-only": round(nll[0], 4), "fig11 NLL sigma": round(nll[1], 4),
-            "fig11 AUPRC TF-only": round(ap[0], 4), "fig11 AUPRC sigma": round(ap[1], 4)}
-
-
 def main():
-    global OUT
-    import argparse
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--variant", choices=list(VARIANTS), default="ratio",
-                        help="size factors of the fits to draw; 'total' writes to docs/figures/total/")
-    args = parser.parse_args()
-    if args.variant != "ratio":
-        OUT = OUT / args.variant
-        OUT.mkdir(exist_ok=True)
-    d = load(args.variant)
+    OUT.mkdir(exist_ok=True)
+    d = load()
     stats = {"control cells": d["n_ctrl"]}
     for fn in (fig1_effects_vs_deseq2, fig2_edge_recovery, fig3_target_expression, fig3b_target_expression_logfc,
-               fig4_fecI_weight,
-               fig6_cumulative_hits, fig6b_cumulative_hits_logfc, fig6c_cumulative_hits_sigma,
-               fig3c_target_expression_sigma, fig7_heldout_gain, fig8_edge_fate, fig9_per_tf_ap, fig10_top_pairs_by_tf,
-               fig11_sigma_fit_vs_recovery):
+               fig3c_target_expression_sigma, fig6_cumulative_hits, fig6b_cumulative_hits_logfc,
+               fig6c_cumulative_hits_sigma, fig8_edge_fate, fig9_per_tf_ap, fig10_top_pairs_by_tf):
         stats.update(fn(d))
     for k, v in stats.items():
         print(f"{k}: {v}")

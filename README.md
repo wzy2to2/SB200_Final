@@ -39,7 +39,6 @@ The fitted models these scripts read:
 | `results/grn_tf_only_total_gprior_m0.05.pt`, `_wald.pt` | The same with a stronger prior (margin 0.05), the last row of Table 2 |
 | `results/global_program_total_rank3{,_loo}.pt` | Rank-3 programs shared across knockdowns, estimated from all knockdowns or without the knockdown of each scored TF (Section 5) |
 | `results/grn_tf_on_global_total_rank3{,_loo}.pt`, `_wald.pt` | TF-only model refitted with those programs as a fixed offset |
-| `results/grn_sigma_total.pt` | Sigma-factor model as proposed, with one mixture per lineage (not used in the report) |
 | `results/deseq2.csv` | DESeq2 baseline (significant pairs, adjusted p < 0.05) |
 | `results/control_mean_total.csv` | Mean normalized count of each gene in the 782 control lineages (used by Figure 1) |
 
@@ -59,9 +58,6 @@ python src/train.py --model shared --size_factor total --w_level perturbation --
 python src/train.py --model tf_only --size_factor total --offset_from results/sigma_programs_total.pt \
     --out results/grn_tf_on_sigma_total.pt --steps2 20000
 python src/uncertainty.py results/grn_tf_on_sigma_total.pt
-
-# sigma-factor model as proposed, one mixture per lineage, fitted jointly
-python src/train.py --model sigma --size_factor total --steps1 5000 --steps2 20000 --out results/grn_sigma_total.pt
 
 # TF-only model with the signed prior (the prior sees only the 2,025 prior edges of the per-TF split)
 python src/train.py --model tf_only --size_factor total --g_prior split --margin 0 --prior_fraction 0.01 \
@@ -90,43 +86,30 @@ refit may change reported numbers in the last digit.
 
 ## Repository layout
 
-- `src/`: GRN model (`model.py`), data loading (`data.py`), dispersion
-  estimation (`dispersion.py`), training (`train.py`), Wald uncertainty for the
-  TF-only model and conditional Wald for cell-level activity (`uncertainty.py`),
-  empirical Bayes shrinkage of TF effects (`shrinkage.py`), held-out prediction
-  scored per TF (`heldout.py`), split-half reproducibility across guides
-  (`reproducibility.py`), a robust low-rank response shared across knockdowns
-  (`global_program.py`), RegulonDB (`regulondb.py`), the signed G prior and
-  held-out edge split (`g_prior.py`), operon proxy (`operons.py`), evaluation
-  metrics (`evaluate.py`), full / held-out edge scoring (`evaluate_edges.py`) and
-  biological interpretation and edge attribution (`interpretation.py`).
-- `data/`: prepared TF-gene, sigma factor-gene networks, TF list, E. coli gene
-  coordinates, and local AnnData datasets. The large `.h5ad` files are excluded from Git.
-- `results/`: DESeq2, GRN_lasso, and our fitted model results used for comparisons;
-  `results/holdout/` holds fits with 20% of cells held out.
-- `notebooks/data_preparation.ipynb`: preparation workflow for the analysis
-  inputs by Yutong.
-- `notebooks/comparison.ipynb`: loads model weights, calculates summary
-  statistics, and plots precision–recall and ROC curves.
-- `notebooks/case_studies.ipynb`: regulons the TF-only Wald model recovers
-  cleanly (lacI, galR, trpR, metJ and a wider gallery): W and Wald z
-  distributions, target tables, comparison with DESeq2 and per-TF top-k recovery.
-- `notebooks/edge_attribution.ipynb`: which TFs fill the global top-K ranking and
-  the attribution of predicted edges to direct, indirect, polar, ppGpp, sigmulon
-  and stress-downstream references. Shared code is in `src/interpretation.py`;
-  the reference networks other than `data/tf_network.csv` are in `data/reference/`.
-- `reproducibility/`: one script or notebook per report figure and its output
-  (`reproduce_report.py` → `Fig1.png`, `Fig2.png`, `Fig5.png` and Tables 1 and 2;
-  `Fig3.ipynb` → `Fig3.png`, galR W and Wald z distributions with the ranks of its
-  targets; `Fig4.ipynb` → `Fig4a.png`, `Fig4b.png`, the top-1,000 composition and
-  attribution).
-- `tests/check_model.py`: quick checks of the model code.
-- `docs/`: implementation plan, baseline report, status report (all variants
-  and results) and the working presentation draft (`presentation_draft.html`);
-  `docs/figures/` holds slide figures, their captions (`captions.md`) and the
-  scripts that draw them (`make_figures.py`, `sigma_diagnostics.py` for the
-  sigma-factor model, `make_schematic.py`).
+- `reproducibility/`: one script or notebook per report figure and table, with its output
+  (`reproduce_report.py` → `Fig1.png`, `Fig2.png`, `Fig5.png`, Tables 1 and 2 and the Section 5 numbers;
+  `Fig3.ipynb` → `Fig3.png`, the GalR example; `Fig4.ipynb` → `Fig4a.png`, `Fig4b.png`, the top-1,000
+  composition and attribution).
+- `src/`: the model (`model.py`), data loading (`data.py`), dispersion estimation (`dispersion.py`), training
+  (`train.py`), Wald standard errors and adjusted p-values (`uncertainty.py`), the rank-3 shared programs of
+  Section 5 (`global_program.py`), RegulonDB parsing (`regulondb.py`), the signed prior on G and the split of
+  RegulonDB interactions into prior, validation and held-out sets (`g_prior.py`), evaluation metrics
+  (`evaluate.py`), scoring on all and held-out interactions (`evaluate_edges.py`), and the interpretation code
+  behind Figure 4 (`interpretation.py`).
+- `results/`: the fitted models listed above, the DESeq2 baseline, and the cell-level activity fits described
+  in `docs/activity_prior_report.md` (`grn_free_*`, `grn_kd_zero_*`, `grn_baseline_ap100_*`, with their
+  metrics in `edge_metrics_total.csv` and logs in `logs/`).
+- `data/`: the TF list, the RegulonDB TF and sigma factor networks, and the reference networks used to
+  attribute predictions in Figure 4 (`data/reference/`). The AnnData files are not included.
+- `notebooks/`: data preparation (`data_preparation.ipynb`), case studies of regulons the model recovers
+  (`case_studies.ipynb`), and the attribution of top predictions (`edge_attribution.ipynb`).
+- `tests/check_model.py`: checks of the model, Wald and prior code (about 1 minute).
+- `docs/`: the cell-level activity and signed-prior experiments (`activity_prior_report.md`), and
+  `docs/figures/`, the presentation figures with the scripts that draw them (`make_figures.py`,
+  `sigma_diagnostics.py`, `make_schematic.py`); `reproduce_report.py` reuses their plotting functions.
 
+Superseded material (fits with median-of-ratios size factors, the first comparison notebook, held-out-guide
+and split-half analyses, and working notes) is kept on the branch `archive/pre-cleanup`.
 
 ## Environment
 
@@ -162,42 +145,9 @@ adata[adata.obs["target"].isin(tfs + ["nontargeting"])].copy().write_h5ad("data/
 
 ## Further analyses (not in the report)
 
-The commands below reproduce the other variants we tried and the slide figures. Working notes, the
-status report and the presentation draft are in `docs/`.
+### Cell-level TF activity and the signed prior
 
-### Fitting models
-
-Run from the repository root:
-
-```bash
-python tests/check_model.py                      # quick checks, about 1 minute
-
-python src/train.py --model tf_only --out results/grn_tf_only.pt --steps2 20000
-python src/train.py --model sigma   --out results/grn_sigma.pt --steps1 5000 --steps2 20000
-python src/uncertainty.py results/grn_tf_only.pt   # Wald SE, z and BH padj -> results/grn_tf_only_wald.pt
-
-# held-out fits used by the notebook's held-out section
-python src/train.py --model null    --out results/holdout/grn_null_ho.pt    --holdout 0.2 --steps2 20000
-python src/train.py --model tf_only --out results/holdout/grn_tf_only_ho.pt --holdout 0.2 --steps2 20000
-python src/train.py --model sigma   --out results/holdout/grn_sigma_ho.pt   --holdout 0.2 --steps1 5000 --steps2 20000
-```
-
-Variants (all off by default):
-
-```bash
-# total-count size factors: fits better than median of ratios (proposed default)
-python src/train.py --model tf_only --size_factor total --out results/grn_tf_only_total.pt --steps2 20000
-python src/uncertainty.py results/grn_tf_only_total.pt
-
-# robust rank-3 response shared across knockdowns, then TF effects refitted on top of it
-python src/global_program.py results/grn_tf_only_total.pt --rank 3 --out results/global_program_total_rank3.pt
-python src/train.py --model tf_only --size_factor total --offset_from results/global_program_total_rank3.pt \
-    --out results/grn_tf_on_global_total_rank3.pt --steps2 20000
-python src/uncertainty.py results/grn_tf_on_global_total_rank3.pt
-```
-
-Cell-level TF activity and the signed G prior (all off by default; see
-`docs/activity_prior_report.md`):
+These options are off by default; `docs/activity_prior_report.md` describes the experiments.
 
 ```bash
 # --activity scalar (default) | free | kd_zero | baseline (A = a + delta, with --activity_penalty)
@@ -214,66 +164,22 @@ python src/evaluate_edges.py results/grn_tf_only_total.pt results/grn_baseline_a
 with the settings chosen in `experiments/`. The G-prior hyperparameter search itself lives in
 `experiments/g_prior_search/holdout_prior.py` (the `experiments/` folder is on the `G_prior` branch).
 
-Held-out guides and split-half reproducibility (no RegulonDB involved):
+### Other training options
 
-```bash
-# hold out one guide per TF and 20% of control guides; score raw and shrunk effects per TF
-python src/train.py --model null    --holdout 0.2 --holdout_by guide --out results/holdout/grn_null_guide_ho.pt    --steps2 20000
-python src/train.py --model tf_only --holdout 0.2 --holdout_by guide --out results/holdout/grn_tf_only_guide_ho.pt --steps2 20000
-python src/uncertainty.py results/holdout/grn_tf_only_guide_ho.pt
-python src/shrinkage.py results/holdout/grn_tf_only_guide_ho.pt      # posterior mean, SD and lfdr -> *_eb.pt
-python src/heldout.py results/holdout/grn_tf_only_guide_ho.pt --null results/holdout/grn_null_guide_ho.pt \
-    --eb results/holdout/grn_tf_only_guide_ho_eb.pt --out results/holdout/heldout_gain_guide.csv
+`python src/train.py --help` lists all options, including `--depth_slope` (gene-specific depth slope),
+`--guide_key spacer` (per-guide knockdown strength), `--holdout` with `--holdout_by guide` (held-out guides),
+and `--model shared` with `--extra_components` (sigma programs plus free components, usable as an offset);
+`uncertainty.py --cluster_key spacer` gives guide-clustered standard errors. `--offset_from` refuses an
+offset computed with a different size factor or depth slope. Each checkpoint stores the TF–gene weights in
+`state_dict['W']` (genes × TFs, positive = activation).
 
-# fit two disjoint halves of each TF's guides, then compare their rankings
-python src/train.py --model tf_only --holdout 0.5 --holdout_by guide --out results/holdout/grn_tf_only_halfA.pt --steps2 20000
-python src/train.py --model tf_only --holdout 0.5 --holdout_by guide --holdout_complement \
-    --out results/holdout/grn_tf_only_halfB.pt --steps2 20000
-# (run uncertainty.py and shrinkage.py on both halves first)
-python src/reproducibility.py results/holdout/grn_tf_only_halfA.pt results/holdout/grn_tf_only_halfB.pt \
-    --out results/holdout/reproducibility_by_tf.csv
-```
+### Presentation figures
 
-Only the two CSV summaries are kept in the repository; the checkpoints can be
-regenerated with the commands above.
+`python docs/figures/make_figures.py` and `python docs/figures/sigma_diagnostics.py` redraw the presentation
+figures in `docs/figures/total/` from the committed fits (`make_figures.py` also needs `data/adata_filt.h5ad`)
+and print the numbers behind them; `python docs/figures/make_schematic.py` draws the activity-matrix schematic.
 
-Other options: `--depth_slope` (gene-specific depth slope), `--guide_key spacer`
-(per-guide knockdown strength), `--model shared` with `--w_level perturbation`
-and `--extra_components` (sigma programs without TF effects, usable as an
-offset), and `uncertainty.py --cluster_key spacer` (guide-clustered standard
-errors). `--offset_from` refuses an offset computed with a different size
-factor or depth slope. `python src/train.py --help` lists all options. Each checkpoint stores the
-TF–gene weights in `state_dict['W']` (genes × TFs, positive = activation),
-the same format as `results/grn_lasso.pt`.
-
-### Slide figures
-
-`python docs/figures/make_figures.py` (add `--variant total` for the total-count
-fits used in the report) redraws the slide figures from the fitted models and
-prints the numbers quoted in `docs/figures/captions.md`;
-`python docs/figures/sigma_diagnostics.py` draws the sigma-factor diagnostics
-(`docs/figures/total/fig12*`–`fig14c`);
-`python docs/figures/make_schematic.py` draws the activity-matrix schematic.
-
-### Comparison notebook
-
-Start Jupyter from the repository root, open `notebooks/comparison.ipynb`, and
-run its cells in order. The notebook expects these local files:
-
-```text
-data/adata_filt.h5ad
-data/tf_list.txt
-data/tf_network.csv
-data/ecoli_k12_refseq_features.txt.gz
-results/deseq2.csv
-results/grn_lasso.pt
-results/grn_tf_only.pt
-results/grn_tf_only_wald.pt
-results/grn_sigma.pt
-results/holdout/grn_{null,tf_only,sigma}_ho.pt
-```
-
-### Evaluation
+### Evaluation details
 
 Candidate edges are all TF-gene pairs except self-regulatory pairs.
 The reference is read from `data/tf_network.csv`. AUPRC (average precision)
