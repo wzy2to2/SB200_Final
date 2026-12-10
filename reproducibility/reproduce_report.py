@@ -134,17 +134,18 @@ def table2(d):
     return pd.DataFrame(rows, columns=["Model"] + list(scopes)).set_index("Model")
 
 
-def unresponsive_tfs(d, min_genes=5, alpha=0.05):
-    """TFs whose knockdown changes fewer than `min_genes` genes in the TF-only model (Wald test, p-values adjusted
-    by Benjamini-Hochberg across the genes of each TF), and the RegulonDB interactions of those TFs (Section 5)."""
-    ck = torch.load(RES / "grn_tf_only_total_wald.pt", weights_only=False, map_location="cpu")
-    padj = pd.DataFrame(np.asarray(ck["padj"]), index=ck["gene_names"], columns=ck["regulator_names"])
-    padj = padj.loc[d["genes"], d["regs"]].to_numpy()
-    n_sig = ((np.nan_to_num(padj, nan=1.0) < alpha) & d["allowed"]).sum(axis=0)
-    few = n_sig < min_genes
+def target_response(d, low_expression=0.1):
+    """How many RegulonDB interactions show a response of the target when the TF is knocked down (|z| of the TF-only
+    model), overall and for TFs that are barely expressed in the control clones (Section 5)."""
     known = np.isfinite(d["gt"]) & d["allowed"]
-    return int(few.sum()), int(known[:, few].sum()), int(known.sum())
-
+    az = np.abs(d["z"])
+    means = pd.read_csv(CONTROL_MEANS, index_col="gene")["mean_normalized_count"]
+    low = np.array([means[r] for r in d["regs"]]) < low_expression
+    k_low, k_rest = known[:, low], known[:, ~low]
+    return {"interactions": int(known.sum()), "abs_z_above_3": int((az[known] > 3).sum()),
+            "abs_z_below_2": int((az[known] < 2).sum()), "low_tfs": int(low.sum()), "low_interactions": int(k_low.sum()),
+            "low_frac_above_3": float((az[:, low][k_low] > 3).mean()),
+            "other_frac_above_3": float((az[:, ~low][k_rest] > 3).mean())}
 
 def global_programs(d):
     """AUPRC over all RegulonDB interactions for the alternatives to sigma factor programs discussed in Section 5:
@@ -183,9 +184,11 @@ def main():
     print(table1(d).round({"AUPRC, all edges": 4, "AUPRC, held-out edges": 4, "Known edges in top 500": 1}).to_string())
     print("\nTable 2")
     print(table2(d).round(4).to_string())
-    n_tf, n_edges, n_all = unresponsive_tfs(d)
-    print(f"\nSection 5: knocking down {n_tf} of {len(d['regs'])} TFs changes fewer than five genes "
-          f"(adjusted p < 0.05); these TFs account for {n_edges:,} of the {n_all:,} RegulonDB interactions")
+    r = target_response(d)
+    print(f"\nSection 5: {r['abs_z_above_3']} of {r['interactions']:,} RegulonDB interactions have |z| > 3 and "
+          f"{r['abs_z_below_2']:,} have |z| < 2; the {r['low_tfs']} TFs with fewer than 0.1 reads per control clone account "
+          f"for {r['low_interactions']} interactions, {r['low_frac_above_3']:.1%} of them with |z| > 3 "
+          f"(other TFs: {r['other_frac_above_3']:.1%})")
     print("\nSection 5: shared programs and rescaling")
     print(global_programs(d).round(4).to_string())
 

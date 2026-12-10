@@ -26,7 +26,7 @@ jupyter nbconvert --to notebook --execute reproducibility/Fig4.ipynb --output Fi
 | Figure 5 | What the sigma term absorbs from two broad responses | `reproducibility/reproduce_report.py` | `reproducibility/Fig5.png` |
 | Table 1 | AUPRC and top-500 recovery for each ranking | `reproducibility/reproduce_report.py` (printed) | standard output |
 | Table 2 | Effect of the signed prior on validation, held-out and all edges | `reproducibility/reproduce_report.py` (printed) | standard output |
-| Section 5 | TFs whose knockdown changes fewer than five genes; AUPRC with rank-3 shared programs and with per-TF rescaling | `reproducibility/reproduce_report.py` (printed) | standard output |
+| Section 5 | How many annotated targets respond to their TF's knockdown; AUPRC with rank-3 shared programs and with per-TF rescaling | `reproducibility/reproduce_report.py` (printed) | standard output |
 
 The fitted models these scripts read:
 
