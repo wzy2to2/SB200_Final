@@ -1,0 +1,44 @@
+fig12a diagonal share: {'rpod': np.float64(0.89), 'rpos': np.float64(0.68), 'rpoh': np.float64(0.73), 'rpoe': np.float64(0.77), 'rpon': np.float64(0.81), 'flia': np.float64(0.8), 'feci': np.float64(0.98)}
+fig12a unannotated share: {'rpod': np.float64(0.06), 'rpos': np.float64(0.15), 'rpoh': np.float64(0.13), 'rpoe': np.float64(0.16), 'rpon': np.float64(0.21), 'flia': np.float64(0.17), 'feci': np.float64(0.12)}
+fig12b assigned (share > 0.5): {'rpod': np.int64(1251), 'rpos': np.int64(286), 'rpoh': np.int64(164), 'rpoe': np.int64(148), 'rpon': np.int64(291), 'flia': np.int64(126), 'feci': np.int64(36)}
+fig12b assigned without annotation: {'rpod': np.int64(9), 'rpos': np.int64(27), 'rpoh': np.int64(56), 'rpoe': np.int64(46), 'rpon': np.int64(193), 'flia': np.int64(61), 'feci': np.int64(31)}
+fig12c genes changed: {'rpod': np.int64(948), 'rpos': np.int64(2), 'rpoh': np.int64(18), 'rpoe': np.int64(94), 'rpon': np.int64(44), 'flia': np.int64(0), 'feci': np.int64(3)}
+fig12c rho: {'rpod': np.float64(0.125), 'rpos': np.float64(0.007), 'rpoh': np.float64(0.023), 'rpoe': np.float64(-0.007), 'rpon': np.float64(0.021), 'flia': np.float64(0.02), 'feci': np.float64(0.078)}
+fig13a RacR median ratio known/other (|z|>3): (0.787, 0.473)
+fig13a RacR known with |z|>3 before/after: (5, 5)
+fig13a CRP median ratio known/other (|z|>3): (0.985, 0.939)
+fig13a CRP known with |z|>3 before/after: (58, 53)
+fig13b median ratio Known edges: 0.985
+fig13b IQR Known edges: [0.956, 1.005]
+fig13b median ratio Other pairs: 0.959
+fig13b IQR Other pairs: [0.779, 1.015]
+fig13b spearman of |z| over all pairs: 0.925
+fig13c top-k overlap: 809
+fig13c known in top k: 251 -> 257
+fig13c top 5 TFs pairs: 447 -> 443
+fig13d RacR responding genes by program: {'σ70': 484, 'σ54': 59, 'σ19': 12, 'Other alternative σ': 107, 'no dominant program': 285}
+fig13d RacR known targets by program: {'σ54': 5}
+fig13d RacR median shift by program (log2): {'σ70': -0.42, 'σ54': 1.73, 'σ19': -0.15, 'Other alternative σ': 0.27, 'no dominant program': 0.4}
+fig13d RacR median absorbed fraction known/other: (0.413, 0.619)
+fig13d IscR responding genes by program: {'σ70': 446, 'σ54': 66, 'σ19': 8, 'Other alternative σ': 119, 'no dominant program': 268}
+fig13d IscR known targets by program: {'σ70': 10, 'no dominant program': 2}
+fig13d IscR median shift by program (log2): {'σ70': -0.04, 'σ54': 1.03, 'σ19': -0.31, 'Other alternative σ': 0.26, 'no dominant program': 0.21}
+fig13d IscR median absorbed fraction known/other: (0.002, 0.159)
+fig13d CRP responding genes by program: {'σ70': 226, 'σ54': 15, 'σ19': 3, 'Other alternative σ': 52, 'no dominant program': 80}
+fig13d CRP known targets by program: {'σ70': 57, 'Other alternative σ': 1}
+fig13d CRP median shift by program (log2): {'σ70': -0.02, 'σ54': 0.52, 'σ19': -0.3, 'Other alternative σ': 0.22, 'no dominant program': 0.09}
+fig13d CRP median absorbed fraction known/other: (0.017, 0.065)
+fig14a sigma: {'iscr': 0.187, 'pdhr': 0.17, 'crp': 0.113, 'racr': 0.267, 'hns': 0.117, 'lrp': 0.047, 'ihfa': 0.108, 'metj': 0.114, 'fis': 0.12, 'fur': 0.013}
+fig14a pathways: {'iscr': 0.55, 'pdhr': 0.512, 'crp': 0.328, 'racr': 0.283, 'hns': 0.245, 'lrp': 0.2, 'ihfa': 0.188, 'metj': 0.179, 'fis': 0.037, 'fur': 0.018}
+fig14a pathway > sigma: 9 of 10
+fig14a medians sigma/pathway: (0.115, 0.222)
+fig14b σ70 only: {'All genes': np.float64(0.3), 'RecA (SOS): 531': np.float64(0.36), 'RelA (ppGpp): 145': np.float64(0.54), 'SpoT (ppGpp): 1,121': np.float64(0.34), 'DksA (ppGpp): 268': np.float64(0.41), 'RpoE (envelope): 107': np.float64(0.29), 'RssB (σS turnover): 126': np.float64(0.18), 'MqsA (toxin–antitoxin): 513': np.float64(0.43)}
+fig14b σ70 + alternative: {'All genes': np.float64(0.08), 'RecA (SOS): 531': np.float64(0.13), 'RelA (ppGpp): 145': np.float64(0.13), 'SpoT (ppGpp): 1,121': np.float64(0.1), 'DksA (ppGpp): 268': np.float64(0.13), 'RpoE (envelope): 107': np.float64(0.14), 'RssB (σS turnover): 126': np.float64(0.15), 'MqsA (toxin–antitoxin): 513': np.float64(0.11)}
+fig14b Alternative only: {'All genes': np.float64(0.1), 'RecA (SOS): 531': np.float64(0.09), 'RelA (ppGpp): 145': np.float64(0.11), 'SpoT (ppGpp): 1,121': np.float64(0.12), 'DksA (ppGpp): 268': np.float64(0.09), 'RpoE (envelope): 107': np.float64(0.15), 'RssB (σS turnover): 126': np.float64(0.28), 'MqsA (toxin–antitoxin): 513': np.float64(0.08)}
+fig14b No annotation: {'All genes': np.float64(0.52), 'RecA (SOS): 531': np.float64(0.43), 'RelA (ppGpp): 145': np.float64(0.21), 'SpoT (ppGpp): 1,121': np.float64(0.43), 'DksA (ppGpp): 268': np.float64(0.37), 'RpoE (envelope): 107': np.float64(0.42), 'RssB (σS turnover): 126': np.float64(0.39), 'MqsA (toxin–antitoxin): 513': np.float64(0.38)}
+fig14c median shift: 0.0103
+fig14c 90th percentile: 0.0386
+fig14c top: {'RacR': {'rpod': np.float64(-0.107), 'rpos': np.float64(0.013), 'rpoh': np.float64(0.002), 'rpoe': np.float64(-0.012), 'rpon': np.float64(0.248), 'flia': np.float64(-0.01), 'feci': np.float64(-0.134)}, 'MetJ': {'rpod': np.float64(-0.022), 'rpos': np.float64(-0.01), 'rpoh': np.float64(-0.025), 'rpoe': np.float64(-0.015), 'rpon': np.float64(0.229), 'flia': np.float64(-0.027), 'feci': np.float64(-0.13)}, 'PdhR': {'rpod': np.float64(-0.001), 'rpos': np.float64(0.026), 'rpoh': np.float64(-0.011), 'rpoe': np.float64(0.001), 'rpon': np.float64(0.072), 'flia': np.float64(0.031), 'feci': np.float64(-0.118)}, 'IscR': {'rpod': np.float64(-0.011), 'rpos': np.float64(0.013), 'rpoh': np.float64(-0.007), 'rpoe': np.float64(0.006), 'rpon': np.float64(0.095), 'flia': np.float64(0.011), 'feci': np.float64(-0.107)}, 'H-NS': {'rpod': np.float64(-0.008), 'rpos': np.float64(0.013), 'rpoh': np.float64(0.001), 'rpoe': np.float64(0.002), 'rpon': np.float64(0.096), 'flia': np.float64(0.011), 'feci': np.float64(-0.116)}}
+fig14c control mixture: {'rpod': np.float64(0.425), 'rpos': np.float64(0.062), 'rpoh': np.float64(0.148), 'rpoe': np.float64(0.095), 'rpon': np.float64(0.069), 'flia': np.float64(0.06), 'feci': np.float64(0.14)}
+fig14d PdhR vs SpoT r (all / by class): (np.float64(0.78), {'No sigma annotation': np.float64(0.79), 'σ70 only': np.float64(0.63), 'Alternative σ (± σ70)': np.float64(0.83)}, 1035)
+fig14d CRP vs SpoT r (all / by class): (np.float64(0.66), {'No sigma annotation': np.float64(0.67), 'σ70 only': np.float64(0.52), 'Alternative σ (± σ70)': np.float64(0.71)}, 1002)
