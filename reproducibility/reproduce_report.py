@@ -159,8 +159,15 @@ def global_programs(d):
             ("Rank-3 shared programs, from all knockdowns", z_of("grn_tf_on_global_total_rank3_wald.pt")),
             ("Rank-3 shared programs, without the scored TF", z_of("grn_tf_on_global_total_rank3_loo_wald.pt")),
             ("TF-only, z divided by its norm within each TF", scale_per_regulator(d["z"], d["allowed"]))]
-    return pd.DataFrame([(name, auprc(z, d["allowed"], d["gt"])[0]) for name, z in rows],
-                        columns=["Ranking by Wald z", "AUPRC, all"]).set_index("Ranking by Wald z")
+    broad = [d["regs"].index(t) for t in ("racr", "iscr", "metj", "pdhr", "fis")]
+    tf_of_pair = np.nonzero(d["allowed"])[1]
+
+    def broad_in_top(z, k=1000):
+        top = np.argsort(-np.abs(z[d["allowed"]]), kind="stable")[:k]
+        return int(np.isin(tf_of_pair[top], broad).sum())
+    return pd.DataFrame([(name, auprc(z, d["allowed"], d["gt"])[0], broad_in_top(z)) for name, z in rows],
+                        columns=["Ranking by Wald z", "AUPRC, all", "Top 1,000 from the five broad TFs"]
+                        ).set_index("Ranking by Wald z")
 
 
 def main():
