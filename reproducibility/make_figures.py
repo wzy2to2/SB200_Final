@@ -1,6 +1,6 @@
 """Slide figures for the total-count fits used in the report. Run from the repo root:
     python reproducibility/make_figures.py
-Writes docs/figures/fig{1,2,3,3b,3c,6,6b,6c,8,9,10}_*.png (16:9) and prints the numbers behind them.
+Writes figures/fig{1,2,3,3b,3c,6,6b,6c,8,9,10}_*.png (16:9) and prints the numbers behind them.
 Needs data/adata_filt.h5ad. Figures 1 and 2 of the report reuse fig3_target_expression and fig6_cumulative_hits
 through reproducibility/reproduce_report.py, which does not need the raw data.
 """
@@ -23,7 +23,7 @@ from data import GRNData  # noqa: E402
 from evaluate import auprc, per_regulator_ap  # noqa: E402
 from regulondb import edge_matrix  # noqa: E402
 
-OUT = ROOT / "docs" / "figures"
+OUT = ROOT / "figures"
 SIZE = (8, 4.5)  # inches, 16:9
 INK, INK2, MUTED, GRID, FILL = "#0b0b0b", "#52514e", "#8a8984", "#e4e3df", "#d9d8d3"
 BLUE, ORANGE, AQUA, VIOLET = "#2a78d6", "#eb6834", "#1baf7a", "#6250d6"

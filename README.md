@@ -97,19 +97,19 @@ refit may change reported numbers in the last digit.
   RegulonDB interactions into prior, validation and held-out sets (`g_prior.py`), evaluation metrics
   (`evaluate.py`), scoring on all and held-out interactions (`evaluate_edges.py`), and the interpretation code
   behind Figure 4 (`interpretation.py`).
-- `results/`: the fitted models listed above, the DESeq2 baseline, and the cell-level activity fits described
-  in `docs/activity_prior_report.md` (`grn_free_*`, `grn_kd_zero_*`, `grn_baseline_ap100_*`, with their
-  metrics in `edge_metrics_total.csv` and logs in `logs/`).
+- `results/`: the fitted models listed above, the DESeq2 baseline, and the cell-level activity fits
+  (`grn_free_*`, `grn_kd_zero_*`, `grn_baseline_ap100_*`, with their metrics in `edge_metrics_total.csv` and
+  logs in `logs/`).
 - `data/`: the TF list, the RegulonDB TF and sigma factor networks, and the reference networks used to
   attribute predictions in Figure 4 (`data/reference/`). The AnnData files are not included.
 - `notebooks/`: data preparation (`data_preparation.ipynb`), case studies of regulons the model recovers
   (`case_studies.ipynb`), and the attribution of top predictions (`edge_attribution.ipynb`).
 - `tests/check_model.py`: checks of the model, Wald and prior code on a subset of the data (needs `data/adata_filt.h5ad`; about 1 minute).
-- `docs/`: the cell-level activity and signed-prior experiments (`activity_prior_report.md`), and the
-  presentation figures with their captions (`docs/figures/`).
+- `figures/`: the presentation figures and their captions (`captions.md`).
 
 Superseded material (fits with median-of-ratios size factors, the first comparison notebook, held-out-guide
-and split-half analyses, and working notes) is kept on the branch `archive/pre-cleanup`.
+and split-half analyses, working notes, and the report on the cell-level activity and signed-prior experiments,
+`docs/activity_prior_report.md`) is kept on the branch `archive/pre-cleanup`.
 
 ## Environment
 
@@ -147,7 +147,8 @@ adata[adata.obs["target"].isin(tfs + ["nontargeting"])].copy().write_h5ad("data/
 
 ### Cell-level TF activity and the signed prior
 
-These options are off by default; `docs/activity_prior_report.md` describes the experiments.
+These options are off by default; `docs/activity_prior_report.md` on the branch `archive/pre-cleanup` describes
+the experiments.
 
 ```bash
 # --activity scalar (default) | free | kd_zero | baseline (A = a + delta, with --activity_penalty)
@@ -176,7 +177,7 @@ offset computed with a different size factor or depth slope. Each checkpoint sto
 ### Presentation figures
 
 `python reproducibility/make_figures.py` and `python reproducibility/sigma_diagnostics.py` redraw the
-presentation figures in `docs/figures/` from the committed fits (`make_figures.py` also needs
+presentation figures in `figures/` from the committed fits (`make_figures.py` also needs
 `data/adata_filt.h5ad`) and print the numbers behind them; `python reproducibility/make_schematic.py` draws the
 activity-matrix schematic.
 

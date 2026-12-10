@@ -1,6 +1,6 @@
 """Diagnostics for the per-knockdown sigma-factor model (total-count size factors). Run from the repo root:
     python reproducibility/sigma_diagnostics.py
-Writes docs/figures/fig12{a,b}, fig13{a,b,c,d} and fig14c and prints the numbers quoted in docs/figures/captions.md.
+Writes figures/fig12{a,b}, fig13{a,b,c,d} and fig14c and prints the numbers quoted in figures/captions.md.
 fig13d_absorbed_racr_iscr.png is Figure 5 of the report (reproducibility/reproduce_report.py redraws it as Fig5.png).
 
 Inputs, all fitted with total-count size factors and committed in results/:
@@ -23,7 +23,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from make_figures import AQUA, BLUE, FILL, INK, INK2, MUTED, ORANGE, ROOT, SIZE, VIOLET, new_figure  # noqa: E402
 from regulondb import edge_matrix  # noqa: E402
 
-OUT = ROOT / "docs" / "figures"
+OUT = ROOT / "figures"
 RES = ROOT / "results"
 SIGMA_ORDER = ["rpod", "rpos", "rpoh", "rpoe", "rpon", "flia", "feci"]
 SIGMA_LABEL = {"rpod": "σ70 RpoD", "rpos": "σ38 RpoS", "rpoh": "σ32 RpoH", "rpoe": "σ24 RpoE",
