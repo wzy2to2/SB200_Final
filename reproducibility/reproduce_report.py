@@ -170,6 +170,14 @@ def global_programs(d):
                         ).set_index("Ranking by Wald z")
 
 
+def deseq2_agreement(d):
+    """Pearson correlation between the TF-only model's log fold changes and DESeq2's, over the pairs DESeq2 reports
+    as significant (Section 4.1), and the share of those pairs with the same sign."""
+    m = d["deseq"] != 0                                     # DESeq2's significant pairs; both scores are -log FC
+    r = np.corrcoef(d["effect"][m], d["deseq"][m])[0, 1]
+    return int(m.sum()), float(r), float(np.mean(np.sign(d["effect"][m]) == np.sign(d["deseq"][m])))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--write-control-means", action="store_true",
@@ -187,6 +195,9 @@ def main():
     for k, v in stats.items():
         print(f"  {k}: {v}")
     pd.set_option("display.width", 160)
+    n, r, same = deseq2_agreement(d)
+    print(f"\nSection 4.1: log fold changes of the TF-only model vs DESeq2 over its {n:,} significant pairs: "
+          f"Pearson r = {r:.3f}, same sign for {same:.1%}")
     print("\nTable 1")
     print(table1(d).round({"AUPRC, all edges": 4, "AUPRC, held-out edges": 4, "Known edges in top 500": 1}).to_string())
     print("\nTable 2")
