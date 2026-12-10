@@ -1,5 +1,5 @@
-"""Redraw Figures 1, 2 and 5 of the report and print Tables 1 and 2 and the Section 5 counts, from fitted models
-committed in this repository.
+"""Redraw Figures 1, 2 and 5 of the report and print Tables 1 and 2 and the other numbers quoted in Sections 4.1,
+4.4 and 5, from fitted models committed in this repository.
 
 Run from the repository root:
     python reproducibility/reproduce_report.py
@@ -178,6 +178,38 @@ def deseq2_agreement(d):
     return int(m.sum()), float(r), float(np.mean(np.sign(d["effect"][m]) == np.sign(d["deseq"][m])))
 
 
+def truncated_auprc(d, n_pairs=9230):
+    """AUPRC of the TF-only Wald ranking when, like DESeq2's list, only its n_pairs top-ranked pairs keep a score
+    and all others score zero (Section 4.1)."""
+    z = np.abs(d["z"])
+    threshold = np.sort(z[d["allowed"]])[::-1][n_pairs - 1]
+    return auprc(np.where(z >= threshold, z, 0.0), d["allowed"], d["gt"])[0]
+
+
+def sigma_changes(d):
+    """How adding the sigma factor programs changes the Wald z-statistics (Section 4.4): median change of |z| among
+    pairs with |z| > 3 in the TF-only model, the five broad-response TFs' pairs among the 1,000 top-ranked, and,
+    for each of these TFs, the fraction of its summed squared z-statistics that the sigma factor component removes,
+    1 - sum_g z_sigma^2 / sum_g z_TF-only^2."""
+    known = np.isfinite(d["gt"]) & d["allowed"]
+    z0, z1 = d["z"], d["sigma_k_z"]
+    resp = d["allowed"] & (np.abs(z0) > 3)
+    ratio = np.abs(z1) / np.maximum(np.abs(z0), 1e-12)
+    broad = ["racr", "iscr", "metj", "pdhr", "fis"]
+    cols = [d["regs"].index(t) for t in broad]
+    tf_of_pair = np.nonzero(d["allowed"])[1]
+
+    def broad_in_top(z, k=1000):
+        top = np.argsort(-np.abs(z[d["allowed"]]), kind="stable")[:k]
+        return int(np.isin(tf_of_pair[top], cols).sum())
+    removed = {t: 1 - np.sum(z1[d["allowed"][:, j], j] ** 2) / np.sum(z0[d["allowed"][:, j], j] ** 2)
+               for t, j in zip(broad, cols)}
+    return {"median |z| change, annotated": float(np.median(ratio[resp & known]) - 1),
+            "median |z| change, unannotated": float(np.median(ratio[resp & ~known]) - 1),
+            "broad TFs in top 1,000, TF-only": broad_in_top(z0), "broad TFs in top 1,000, sigma": broad_in_top(z1),
+            "squared z removed": removed}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--write-control-means", action="store_true",
@@ -197,8 +229,15 @@ def main():
     n, r, same = deseq2_agreement(d)
     print(f"\nSection 4.1: log fold changes of the TF-only model vs DESeq2 over its {n:,} significant pairs: "
           f"Pearson r = {r:.3f}, same sign for {same:.1%}")
+    print(f"Section 4.1: AUPRC of the Wald ranking truncated to its 9,230 top-ranked pairs: {truncated_auprc(d):.4f}")
     print("\nTable 1")
     print(table1(d).round({"AUPRC, all edges": 4, "AUPRC, held-out edges": 4, "Known edges in top 500": 1}).to_string())
+    c = sigma_changes(d)
+    print(f"\nSection 4.4: median |z| change among pairs with |z| > 3: annotated {c['median |z| change, annotated']:+.1%}, "
+          f"unannotated {c['median |z| change, unannotated']:+.1%}; pairs of the five broad-response TFs among the "
+          f"1,000 top-ranked: {c['broad TFs in top 1,000, TF-only']} (TF-only), {c['broad TFs in top 1,000, sigma']} (sigma)")
+    print("  fraction of summed squared z removed by the sigma factor component: "
+          + ", ".join(f"{plotting.pretty(t)} {v:.1%}" for t, v in c["squared z removed"].items()))
     print("\nTable 2")
     print(table2(d).round(4).to_string())
     r = target_response(d)
