@@ -103,7 +103,7 @@ refit may change reported numbers in the last digit.
   attribute predictions in Figure 4 (`data/reference/`). The AnnData files are not included.
 - `notebooks/`: data preparation (`data_preparation.ipynb`), case studies of regulons the model recovers
   (`case_studies.ipynb`), and the attribution of top predictions (`edge_attribution.ipynb`).
-- `tests/check_model.py`: checks of the model, Wald and prior code (about 1 minute).
+- `tests/check_model.py`: checks of the model, Wald and prior code on a subset of the data (needs `data/adata_filt.h5ad`; about 1 minute).
 - `docs/`: the cell-level activity and signed-prior experiments (`activity_prior_report.md`), and
   `docs/figures/`, the presentation figures with the scripts that draw them (`make_figures.py`,
   `sigma_diagnostics.py`, `make_schematic.py`); `reproduce_report.py` reuses their plotting functions.
