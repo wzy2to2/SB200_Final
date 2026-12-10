@@ -12,7 +12,7 @@ not needed for this step. Install the environment (see [Environment](#environmen
 repository root:
 
 ```bash
-python reproducibility/reproduce_report.py                   # Figures 1, 2, 5 and Tables 1, 2 (a few minutes)
+python reproducibility/reproduce_report.py                   # Figures 1, 2, 5, Tables 1, 2, Section 5 numbers
 jupyter nbconvert --to notebook --execute reproducibility/Fig3.ipynb --output Fig3.ipynb   # Figure 3
 jupyter nbconvert --to notebook --execute reproducibility/Fig4.ipynb --output Fig4.ipynb   # Figure 4
 ```
@@ -26,6 +26,7 @@ jupyter nbconvert --to notebook --execute reproducibility/Fig4.ipynb --output Fi
 | Figure 5 | What the sigma term absorbs from two broad responses | `reproducibility/reproduce_report.py` | `reproducibility/Fig5.png` |
 | Table 1 | AUPRC and top-500 recovery for each ranking | `reproducibility/reproduce_report.py` (printed) | standard output |
 | Table 2 | Effect of the signed prior on validation, held-out and all edges | `reproducibility/reproduce_report.py` (printed) | standard output |
+| Section 5 | TFs whose knockdown changes fewer than five genes; AUPRC with rank-3 shared programs and with per-TF rescaling | `reproducibility/reproduce_report.py` (printed) | standard output |
 
 The fitted models these scripts read:
 
@@ -36,7 +37,9 @@ The fitted models these scripts read:
 | `results/grn_tf_on_sigma_total.pt`, `_wald.pt` | Sigma-factor model, step 2: TF effects refitted with the step-1 programs as a fixed offset |
 | `results/grn_tf_only_total_gprior.pt`, `_wald.pt` | TF-only model with the signed RegulonDB prior, selected setting (margin 0, prior fraction 1e-2) |
 | `results/grn_tf_only_total_gprior_m0.05.pt`, `_wald.pt` | The same with a stronger prior (margin 0.05), the last row of Table 2 |
-| `results/grn_sigma_total.pt` | Sigma-factor model as proposed, with one mixture per lineage (Section 3.2 explains why it was replaced) |
+| `results/global_program_total_rank3{,_loo}.pt` | Rank-3 programs shared across knockdowns, estimated from all knockdowns or without the knockdown of each scored TF (Section 5) |
+| `results/grn_tf_on_global_total_rank3{,_loo}.pt`, `_wald.pt` | TF-only model refitted with those programs as a fixed offset |
+| `results/grn_sigma_total.pt` | Sigma-factor model as proposed, with one mixture per lineage (not used in the report) |
 | `results/deseq2.csv` | DESeq2 baseline (significant pairs, adjusted p < 0.05) |
 | `results/control_mean_total.csv` | Mean normalized count of each gene in the 782 control lineages (used by Figure 1) |
 
@@ -68,6 +71,15 @@ python src/train.py --model tf_only --size_factor total --g_prior split --margin
 python src/uncertainty.py results/grn_tf_only_total_gprior.pt
 python src/uncertainty.py results/grn_tf_only_total_gprior_m0.05.pt
 # the hyperparameter search that chose these settings: experiments/g_prior_search/ on the G_prior branch
+
+# rank-3 shared programs (Section 5): from all knockdowns, and without the knockdown of each scored TF
+python src/global_program.py results/grn_tf_only_total.pt --rank 3 --out results/global_program_total_rank3.pt
+python src/global_program.py results/grn_tf_only_total.pt --rank 3 --leave_one_out --out results/global_program_total_rank3_loo.pt
+for p in rank3 rank3_loo; do
+    python src/train.py --model tf_only --size_factor total --offset_from results/global_program_total_$p.pt \
+        --out results/grn_tf_on_global_total_$p.pt --steps2 20000
+    python src/uncertainty.py results/grn_tf_on_global_total_$p.pt
+done
 
 # recompute the control means, then redraw
 python reproducibility/reproduce_report.py --write-control-means

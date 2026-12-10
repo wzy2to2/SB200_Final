@@ -1,4 +1,5 @@
-"""Redraw Figures 1, 2 and 5 of the report and print Tables 1 and 2, from fitted models committed in this repository.
+"""Redraw Figures 1, 2 and 5 of the report and print Tables 1 and 2 and the Section 5 counts, from fitted models
+committed in this repository.
 
 Run from the repository root:
     python reproducibility/reproduce_report.py
@@ -11,6 +12,7 @@ No raw data are needed. The inputs are:
 - results/sigma_programs_total.pt                     sigma-factor mixtures W and programs P (step 1 of the sigma model)
 - results/grn_tf_on_sigma_total_wald.pt               Wald z-scores of the sigma-factor model (step 2)
 - results/grn_tf_only_total_gprior{,_m0.05}_wald.pt   TF-only model with the signed prior (m = 0 and m = 0.05)
+- results/grn_tf_on_global_total_rank3{,_loo}_wald.pt TF-only model refitted on rank-3 shared programs (Section 5)
 - results/deseq2.csv                                  DESeq2 baseline
 - results/control_mean_total.csv                      each gene's mean normalized count in the control lineages
 - data/tf_network.csv, data/tf_list.txt               RegulonDB reference and the 186 TFs
@@ -31,7 +33,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "docs" / "figures"))
 import make_figures as mf  # noqa: E402  (also puts src/ on the path)
 import sigma_diagnostics as sd  # noqa: E402
-from evaluate import auprc, candidate_masks  # noqa: E402
+from evaluate import auprc, candidate_masks, scale_per_regulator  # noqa: E402
 from g_prior import signed_network, split_signed_edges  # noqa: E402
 from regulondb import edge_matrix  # noqa: E402
 
@@ -132,6 +134,34 @@ def table2(d):
     return pd.DataFrame(rows, columns=["Model"] + list(scopes)).set_index("Model")
 
 
+def unresponsive_tfs(d, min_genes=5, alpha=0.05):
+    """TFs whose knockdown changes fewer than `min_genes` genes in the TF-only model (Wald test, p-values adjusted
+    by Benjamini-Hochberg across the genes of each TF), and the RegulonDB interactions of those TFs (Section 5)."""
+    ck = torch.load(RES / "grn_tf_only_total_wald.pt", weights_only=False, map_location="cpu")
+    padj = pd.DataFrame(np.asarray(ck["padj"]), index=ck["gene_names"], columns=ck["regulator_names"])
+    padj = padj.loc[d["genes"], d["regs"]].to_numpy()
+    n_sig = ((np.nan_to_num(padj, nan=1.0) < alpha) & d["allowed"]).sum(axis=0)
+    few = n_sig < min_genes
+    known = np.isfinite(d["gt"]) & d["allowed"]
+    return int(few.sum()), int(known[:, few].sum()), int(known.sum())
+
+
+def global_programs(d):
+    """AUPRC over all RegulonDB interactions for the alternatives to sigma factor programs discussed in Section 5:
+    a rank-3 program shared across knockdowns (src/global_program.py), estimated from all knockdowns or without the
+    knockdown of the TF being scored, and the TF-only z-statistics divided by their norm within each TF."""
+    def z_of(name):
+        ck = torch.load(RES / name, weights_only=False, map_location="cpu")
+        z = pd.DataFrame(np.asarray(ck["z"]), index=ck["gene_names"], columns=ck["regulator_names"])
+        return np.nan_to_num(z.loc[d["genes"], d["regs"]].to_numpy())
+    rows = [("TF-only", d["z"]),
+            ("Rank-3 shared programs, from all knockdowns", z_of("grn_tf_on_global_total_rank3_wald.pt")),
+            ("Rank-3 shared programs, without the scored TF", z_of("grn_tf_on_global_total_rank3_loo_wald.pt")),
+            ("TF-only, z divided by its norm within each TF", scale_per_regulator(d["z"], d["allowed"]))]
+    return pd.DataFrame([(name, auprc(z, d["allowed"], d["gt"])[0]) for name, z in rows],
+                        columns=["Ranking by Wald z", "AUPRC, all"]).set_index("Ranking by Wald z")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--write-control-means", action="store_true",
@@ -153,6 +183,11 @@ def main():
     print(table1(d).round({"AUPRC, all edges": 4, "AUPRC, held-out edges": 4, "Known edges in top 500": 1}).to_string())
     print("\nTable 2")
     print(table2(d).round(4).to_string())
+    n_tf, n_edges, n_all = unresponsive_tfs(d)
+    print(f"\nSection 5: knocking down {n_tf} of {len(d['regs'])} TFs changes fewer than five genes "
+          f"(adjusted p < 0.05); these TFs account for {n_edges:,} of the {n_all:,} RegulonDB interactions")
+    print("\nSection 5: shared programs and rescaling")
+    print(global_programs(d).round(4).to_string())
 
 
 if __name__ == "__main__":
